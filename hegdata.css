@@ -181,3 +181,89 @@ a,button{transition:background-color .15s ease-out,color .15s ease-out}
 }
 .hd-intervals tr[aria-current]{background:#f2f4f7}
 .hd-intervals tr[aria-current] th{font-weight:750}
+/* Les seules positions de la carte sont celles du dossard sélectionné. */
+.hd-pick{display:flex;align-items:center;position:relative;max-width:100%}
+.hd-pick svg{position:absolute;right:11px;pointer-events:none}
+.hd-pick select{appearance:none;min-height:42px;width:100%;padding:0 36px 0 13px;font-size:13px;font-weight:630;line-height:1.3;border-radius:8px;border:1px solid #d6dae2;background:white}
+.hd-field strong{text-align:center;padding:24px}
+.hd-coverage,.hd-squad-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hd-coverage{margin-top:7px;min-height:36px}
+.hd-coverage .hd-note{margin-top:0}
+.hd-coverage a,.hd-back{display:inline-flex;align-items:center;color:var(--accent);font-weight:680;min-height:38px;font-size:13px}
+.hd-back{margin-top:12px}
+.hd-back+.hd-filters{margin-top:8px}
+.hd-key i{background:linear-gradient(to right,#0d5b43,#0f995f,#3ccb6f,#9edb4d,#fbda4a,#ff9024,#ea301d)}
+.hd-squad{grid-column:1/-1}
+.hd-squad-title{margin-bottom:20px}
+.hd-squad-title p{color:var(--muted);font-size:13px;margin:0}
+.hd-squad .hd-switch button{min-height:38px;font-size:14px;padding:0 16px}
+.hd-squad table{border-collapse:collapse;font-size:13px;width:100%}
+.hd-squad th,.hd-squad td{border-block:1px solid var(--line);padding:4px 5px;text-align:right;font-weight:550;white-space:nowrap;line-height:1.4}
+.hd-squad thead th{padding-block:12px;color:var(--muted);font-size:12px;font-weight:600;background:#f7f8fa}
+.hd-squad th:first-child{text-align:left;padding-left:9px}
+.hd-squad th:last-child,.hd-squad td:last-child{padding-right:9px}
+.hd-squad tbody tr{position:relative}
+.hd-squad tbody a,.hd-details h2{display:flex;align-items:center;gap:11px;font-weight:690}
+.hd-squad tbody a{min-height:44px}
+.hd-squad tbody a:after{content:'';position:absolute;inset:0}
+.hd-squad tbody tr:is(:hover,:focus-within){background:#f7f8fb}
+.hd-number{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;clip-path:polygon(0 16%,31% 1%,42% 7%,58% 7%,69% 1%,100% 16%,91% 40%,80% 34%,80% 98%,20% 98%,20% 34%,9% 40%);background:var(--kit);font-size:13px;color:white;font-weight:740;letter-spacing:-.03em}
+.hd-details{align-self:stretch}
+.hd-details dl{margin:16px 0 0}
+.hd-details dl>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:35px;font-size:14px;border-top:1px solid #eceef2}
+.hd-details dt{color:#454b57}
+.hd-details dd{margin:0;text-align:right;font-weight:680}
+.hd-details dd small{color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap}
+.hd-groups{display:none}
+@media(max-width:1150px){
+ .hd-groups{display:flex;align-items:center;gap:10px;justify-content:flex-start;flex-wrap:wrap;margin-bottom:12px}
+ .hd-groups button{min-height:42px;padding:0 12px;color:var(--muted);font-size:13px;font-weight:600;border-radius:7px}
+ .hd-groups button[aria-pressed=true]{color:var(--accent);background:#fff0f2}
+ .hd-squad :is(td,th):not(:first-child){display:none}
+ .hd-squad[data-group=volume] :is(th,td):is(.k-passes,.k-estimate,.k-completed),
+ .hd-squad[data-group=accuracy] :is(th,td):is(.k-accuracy,.k-failed,.k-unknown),
+ .hd-squad[data-group=links] :is(th,td):is(.k-received,.k-beforeShot),
+ .hd-squad[data-group=shots] :is(th,td):is(.k-shots,.k-onTarget,.k-goals),
+ .hd-squad[data-group=tracking] :is(th,td).k-count{display:table-cell}
+}
+@media(max-width:1020px){
+ .hd-pick{width:100%}
+ .hd-pitch-title{flex-wrap:wrap}
+ .hd-squad .hd-switch{max-width:420px}
+ .hd-details dl>div{font-size:13px}
+}
+@media(max-width:700px){
+ .hd-squad .hd-switch button{padding:0 6px;font-size:13px}
+ .hd-groups{justify-content:space-between;gap:0;flex-wrap:nowrap}
+ .hd-groups button{font-size:12px;padding:0 5px}
+ .hd-squad-title{gap:10px;margin-bottom:9px}
+ .hd-squad th,.hd-squad td{padding-inline:3px}
+ .hd-squad thead th{font-size:11.5px;white-space:normal;overflow-wrap:anywhere}
+ .hd-squad .hd-number{width:31px;height:31px}
+ .hd-squad th:first-child{padding-left:3px}
+ .hd-squad tbody a{gap:5px}
+ .hd-coverage{gap:0}
+ .hd-coverage .hd-note{font-size:12px;margin:3px 0}
+ .hd-coverage a{min-height:40px}
+ .hd-details dl>div{min-height:39px}
+ .hd-key i{width:46px}
+ .hd-details dd small{display:block}
+}
+@media(max-width:380px){
+ .hd-groups button{font-size:11.5px;padding:0 3px}
+ .hd-squad tbody a>span+span{display:none}
+ .hd-squad table{table-layout:fixed}
+ .hd-squad th:first-child{width:19%;font-size:11px}
+ .hd-squad thead th{font-size:11px}
+ .hd-squad .hd-number{margin:0 auto}
+}
+
+.hd-connections{grid-column:1/-1}
+.hd-connections table{width:100%;margin-top:14px;border-collapse:collapse;font-size:14px}
+.hd-connections :is(td,th){border-bottom:1px solid var(--line);text-align:right;padding:8px 0}
+.hd-connections th:first-child{text-align:left}
+.hd-connections thead th{color:var(--muted);font-size:13px;font-weight:580}
+.hd-connections a{display:inline-flex;align-items:center;color:var(--accent);min-height:36px;font-weight:660}
+.hd-coverage a:hover,.hd-back:hover,.hd-connections a:hover{text-decoration:underline}
+@media(min-width:781px){.hd-pitch{align-self:stretch}}
+
