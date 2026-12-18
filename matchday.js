@@ -54,7 +54,7 @@ function pitch(d,idx,which){
  <circle cx="55" cy="35" r="9.15"/><g fill="white"><circle cx="55" cy="35" r=".32"/><circle cx="13.5" cy="35" r=".35"/><circle cx="96.5" cy="35" r=".35"/></g></svg>
  ${s.count?'':'<strong>Aucune position relevée sur cet intervalle</strong>'}</div>
  <div class="hd-key"><span>${which?'← Sierentz attaque':'Hégenheim attaque →'}</span><span>Faible <i></i> Forte</span></div>
- <p class="hd-note" aria-live="polite">${fr(s.count)} positions relevées · Temps cumulé par zone</p></section>`
+ <p class="hd-note" aria-live="polite">${fr(s.count)} positions · Relevé partiel du temps de présence</p></section>`
 }
 function intervals(d,idx){
  return `<section class="hd-box hd-intervals"><h2>Passes par période</h2>${sideLabels(d)}<table><thead><tr><th>Période</th><th>Comptées</th><th>Réussies</th></tr></thead><tbody>${d.periods.slice(1).map((p,i)=>`<tr ${idx===i+1?'aria-current="true"':''}><th scope="row">${esc(p.label)}</th>${['passes','completed'].map(k=>`<td>${p.sides.map((s,i)=>`<span class="${clubColor(i)}" aria-label="${esc(d.teams[i].name)} ${fr(s[k])}">${fr(s[k])}</span>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="hd-note">Sur toute la première mi-temps, dans l’ordre des équipes.</p></section>`
@@ -77,6 +77,7 @@ export function attachReport(host,data,page='match',state={}){
    const grid=page==='stats'?comparison(data,idx,true)+'<div class="hd-stack">'+intervals(data,idx)+(idx===0?projection(data):'')+'</div>':pitch(data,idx,which)+comparison(data,idx,false)
    host.innerHTML=`<div class="hd-filters"><h2>${page==='stats'?'Comparatif des équipes':'Analyse du match'}</h2><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
    <div class="hd-columns">${grid}</div>`
+   state.onPeriod?.(idx)
    const canvas=host.querySelector('canvas')
    if(canvas)paint(canvas,p.sides[which].grid,p.sides)
  }
