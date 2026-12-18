@@ -69,7 +69,7 @@ a,button{transition:background-color .15s ease-out,color .15s ease-out}
 .hd-compare h2,.hd-intervals h2{min-height:39px;display:flex;align-items:center}
 .hd-labels{font-size:13px;font-weight:630;padding:17px 0;border-bottom:1px solid var(--line)}
 .hd-labels span{overflow-wrap:anywhere}
-.hd-stat{flex:1;display:grid;align-content:center;gap:10px;min-height:64px;padding:12px 0}
+.hd-stat{flex:1;display:grid;align-content:center;gap:10px;min-height:60px;padding:10px 0}
 .hd-stat b{font-size:18px;letter-spacing:-.02em;min-width:30px}
 .hd-stat b:last-child{text-align:right}
 .hd-stat span{font-size:14px;color:#454953;font-weight:500;text-align:center}
@@ -82,6 +82,7 @@ a,button{transition:background-color .15s ease-out,color .15s ease-out}
 .hd-intervals th:first-child{text-align:left}
 .hd-intervals thead th{color:var(--muted);font-size:13px}
 .hd-intervals td span{display:inline-block;font-weight:700;min-width:30px}
+.hd-intervals td span+span{border-left:1px solid #d5d9de;margin-left:9px;padding-left:8px;min-width:26px}
 .hd-intervals .heg{color:var(--accent)}
 .hd-estimate>div{margin:14px 0;font-weight:550}
 .hd-estimate small{font-weight:450;color:var(--muted)}
@@ -149,7 +150,7 @@ a,button{transition:background-color .15s ease-out,color .15s ease-out}
  .hd-hero .hd-access.fixture{margin:9px auto -9px}
  .hd-filters{margin:21px 0 13px;gap:12px}
  .hd-filters h2{font-size:19px}
- .hd-periods{display:grid;grid-template-columns:1.27fr .96fr 1.04fr 1.28fr;width:100%;gap:2px}
+ .hd-periods{display:grid;grid-template-columns:1.02fr .98fr 1fr 1.20fr;width:100%;gap:2px}
  .hd-periods button{font-size:12px;min-height:42px;padding:3px;white-space:normal;line-height:1.25}
  .hd-columns>.hd-box,.hd-stack>.hd-box{padding:16px}
  .hd-pitch-title{flex-wrap:wrap;gap:14px}
@@ -178,3 +179,5 @@ a,button{transition:background-color .15s ease-out,color .15s ease-out}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+.hd-intervals tr[aria-current]{background:#f2f4f7}
+.hd-intervals tr[aria-current] th{font-weight:750}

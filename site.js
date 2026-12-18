@@ -2,6 +2,7 @@ import {fixtureHero,summary,attachReport} from './matchday.js'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
+const filters={}
 let data
 function render(){
  if(location.hash==='#main'){root.focus();return}
@@ -14,7 +15,7 @@ function render(){
  root.innerHTML='<h1 class="hd-reader">FC Hégenheim – Sierentz</h1>'+fixtureHero(data)+summary()+
   '<footer class="hd-footer"><span>FC Hégenheim · Analyse partielle de la première mi-temps</span><button>Lire la méthode</button></footer>'
  root.querySelector('footer button').onclick=()=>about.showModal()
- attachReport(root.querySelector('.hd-report'),data,tab)
+ attachReport(root.querySelector('.hd-report'),data,tab,filters)
  window.scrollTo(0,0)
 }
 async function load(){

@@ -31,15 +31,15 @@ export function fixtureHero(data,href=''){
 function sideLabels(d){
  return `<div class="hd-labels">${d.teams.map((t,i)=>`<span><i class="${clubColor(i)}"></i>${esc(t.name)}</span>`).join('')}</div>`
 }
-const metrics=[['passes','Passes comptées'],['completed','Passes réussies'],['failed','Passes manquées'],['unknown','Issue inconnue'],['shots','Tirs relevés'],['onTarget','Tirs cadrés']]
+const metrics=[['passes','Passes comptées'],['completed','Passes réussies'],['failed','Passes manquées'],['unknown','Passes sans issue connue'],['shots','Tirs relevés'],['onTarget','Tirs cadrés']]
 function comparison(d,idx,full){
- const rows=metrics.filter(([k])=>full||k!=='unknown').map(([key,title])=>{
+ const rows=metrics.filter(([k])=>full||k!=='unknown'||d.periods[idx].sides.some(s=>s.unknown>0)).map(([key,title])=>{
    const [a,b]=d.periods[idx].sides.map(s=>s[key])
    const measurable=a!=null&&b!=null&&a+b>0
    const bars=measurable?`<div class="hd-track" aria-hidden="true"><i class="heg" style="flex:${a}"></i><i class="sie" style="flex:${b}"></i></div>`:''
    return `<div class="hd-stat"><div><b>${fr(a)}</b><span>${title}</span><b>${fr(b)}</b></div>${bars}</div>`
  }).join('')
- return `<section class="hd-box hd-compare"><h2>Statistiques du match</h2>${sideLabels(d)}${rows}
+ return `<section class="hd-box hd-compare"><h2>${idx?esc(d.periods[idx].label):'Statistiques du match'}</h2>${sideLabels(d)}${rows}
  <p class="hd-note">Relevé partiel. Un tiret indique une donnée manquante.</p></section>`
 }
 function pitch(d,idx,which){
@@ -54,10 +54,10 @@ function pitch(d,idx,which){
  <circle cx="55" cy="35" r="9.15"/><g fill="white"><circle cx="55" cy="35" r=".32"/><circle cx="13.5" cy="35" r=".35"/><circle cx="96.5" cy="35" r=".35"/></g></svg>
  ${s.count?'':'<strong>Aucune position relevée sur cet intervalle</strong>'}</div>
  <div class="hd-key"><span>${which?'← Sierentz attaque':'Hégenheim attaque →'}</span><span>Faible <i></i> Forte</span></div>
- <p class="hd-note">${fr(s.count)} positions relevées · Temps cumulé par zone</p></section>`
+ <p class="hd-note" aria-live="polite">${fr(s.count)} positions relevées · Temps cumulé par zone</p></section>`
 }
-function intervals(d){
- return `<section class="hd-box hd-intervals"><h2>Passes par période</h2>${sideLabels(d)}<table><thead><tr><th>Période</th><th>Comptées</th><th>Réussies</th></tr></thead><tbody>${d.periods.slice(1).map(p=>`<tr><th scope="row">${esc(p.label)}</th>${['passes','completed'].map(k=>`<td>${p.sides.map((s,i)=>`<span class="${clubColor(i)}" aria-label="${esc(d.teams[i].name)} ${fr(s[k])}">${fr(s[k])}</span>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="hd-note">Sur toute la première mi-temps, dans l’ordre des équipes.</p></section>`
+function intervals(d,idx){
+ return `<section class="hd-box hd-intervals"><h2>Passes par période</h2>${sideLabels(d)}<table><thead><tr><th>Période</th><th>Comptées</th><th>Réussies</th></tr></thead><tbody>${d.periods.slice(1).map((p,i)=>`<tr ${idx===i+1?'aria-current="true"':''}><th scope="row">${esc(p.label)}</th>${['passes','completed'].map(k=>`<td>${p.sides.map((s,i)=>`<span class="${clubColor(i)}" aria-label="${esc(d.teams[i].name)} ${fr(s[k])}">${fr(s[k])}</span>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="hd-note">Sur toute la première mi-temps, dans l’ordre des équipes.</p></section>`
 }
 function projection(d){
  const sides=d.periods[0].sides
@@ -70,12 +70,12 @@ function projection(d){
 export function summary(){
  return '<div class="hd-report"></div>'
 }
-export function attachReport(host,data,page='match'){
- let idx=0,which=0
+export function attachReport(host,data,page='match',state={}){
+ let {idx=0,which=0}=state
  const draw=()=>{
    const p=data.periods[idx]
-   const grid=page==='stats'?comparison(data,idx,true)+'<div class="hd-stack">'+intervals(data)+projection(data)+'</div>':pitch(data,idx,which)+comparison(data,idx,false)
-   host.innerHTML=`<div class="hd-filters"><h2>${page==='stats'?'Comparatif des équipes':'Analyse du match'}</h2><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" aria-pressed="${idx===i}">${i===0?'Mi-temps entière':esc(v.label)}</button>`).join('')}</div></div>
+   const grid=page==='stats'?comparison(data,idx,true)+'<div class="hd-stack">'+intervals(data,idx)+(idx===0?projection(data):'')+'</div>':pitch(data,idx,which)+comparison(data,idx,false)
+   host.innerHTML=`<div class="hd-filters"><h2>${page==='stats'?'Comparatif des équipes':'Analyse du match'}</h2><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
    <div class="hd-columns">${grid}</div>`
    const canvas=host.querySelector('canvas')
    if(canvas)paint(canvas,p.sides[which].grid,p.sides)
@@ -86,6 +86,7 @@ export function attachReport(host,data,page='match'){
    const k=b.hasAttribute('data-side')?'side':'period',v=Number(b.dataset[k])
    if(k==='side')which=v
    else idx=v
+   Object.assign(state,{idx,which})
    draw()
    host.querySelector('[data-'+k+'="'+v+'"]').focus({preventScroll:true})
  }
