@@ -51,7 +51,7 @@ function pitch(d,idx,which,r,href){
  const name=esc(d.teams[which].name)
  const interval=d.periods[idx]
  const pct=100*(r.seconds||0)/(interval.to-interval.from)
- const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} observées (${fr(pct)} % de la période)`:'Aucun relevé individuel sur cette période.'
+ const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} ${Math.round(r.seconds)===1?'observée':'observées'} (${fr(pct)} % de la période)`:'Aucun relevé individuel sur cette période.'
  const legend=r.count>=10?'<span>0 s <i></i> 10 s et +</span>':'<span>Points relevés</span>'
  return `<section class="hd-box hd-pitch"><div class="hd-pitch-title"><h2>Présence individuelle</h2>${picker(d,idx,which,r)}</div>
  <div class="hd-field" role="img" aria-label="${name}, numéro ${r.number}. ${note} Hégenheim défend à gauche.">
@@ -128,7 +128,7 @@ export function attachReport(host,data,page='match',state={}){
  const draw=()=>{
    const p=data.periods[idx],team=data.individual[idx][which]
    const r=team.find(v=>v.number===number)||team.find(v=>v.count)||team[0]
-   const url=state.profileUrl?state.profileUrl(which,r.number):`#joueur/${which}/${r.number}`
+   const url=state.profileUrl?state.profileUrl(which,r.number,idx):`#joueur/${which}/${r.number}`
    const heading={match:'Analyse du match',stats:'Comparatif des équipes',joueurs:'Statistiques par joueur',joueur:'Fiche du joueur'}[page]
    let content
    if(page==='stats')content=comparison(data,idx,true)+'<div class="hd-stack">'+intervals(data,idx)+(idx===0?projection(data):'')+'</div>'
