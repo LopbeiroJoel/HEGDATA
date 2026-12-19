@@ -57,7 +57,7 @@ function pitch(d,idx,which,r,href,points){
  const name=[givenName(d,which,r.number),esc(d.teams[which].name)].filter(Boolean).join(', ')
  const interval=d.periods[idx]
  const pct=100*(r.seconds||0)/(interval.to-interval.from)
- const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} ${Math.round(r.seconds)===1?'observée':'observées'} (${pct>0&&pct<.1?'&lt; 0,1':fr(pct)} % de la période)${r.sampleMinutes?` · Relevés sur ${r.sampleMinutes} des ${Math.ceil((interval.to-interval.from)/60)} minutes`:''}`:'Aucun relevé individuel sur cette période.'
+ const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} ${Math.round(r.seconds)===1?'observée':'observées'} (${pct>0&&pct<.1?'&lt; 0,1':fr(pct)} % de la période)${r.sampleMinutes?` · Présence documentée sur ${r.sampleMinutes} des ${Math.ceil((interval.to-interval.from)/60)} minutes`:''}`:'Aucun relevé individuel sur cette période.'
  const legend=r.count>=10&&!points?'<span>0 s <i></i> 10 s et +</span>':'<span>Points relevés</span>'
  const step=(dir,text)=>`<button data-step="${dir}" type="button" aria-label="${text}" title="${text}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${dir===1?'M6 3l5 5-5 5':'M10 3L5 8l5 5'}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
  return `<section class="hd-box hd-pitch"><div class="hd-pitch-title"><h2>Présence individuelle</h2>
@@ -70,11 +70,11 @@ function pitch(d,idx,which,r,href,points){
  ${r.count?'':`<strong>Aucune position attribuée à ce joueur</strong>`}</div>
  ${territory(r,which)}
  <div class="hd-key"><span>${which?'← Sierentz attaque':'Hégenheim attaque →'}</span>${r.count?legend:''}${r.count>=10?`<button type="button" class="hd-map-mode" data-density aria-label="${points?'Voir la densité sur le terrain':'Points seuls sur le terrain'}">${points?'Voir la densité':'Points seuls'}</button>`:''}</div>
- <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}</p>${href?`<a href="${esc(href)}">Fiche du n° ${r.number}</a>`:''}</div></section>`
+ <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}${r.count&&r.sampleMinutes<=3?' · Échantillon trop court pour dégager une zone habituelle.':''}</p>${href?`<a href="${esc(href)}">Fiche du n° ${r.number}</a>`:''}</div></section>`
 }
 const fields=[
  ['passes','Comptées','Passes comptées'],['estimate','Estimées','Passes estimées'],['completed','Réussies','Passes réussies'],
- ['accuracy','Réussite','Taux de réussite'],['failed','Manquées','Passes manquées'],['unknown','Inconnues','Issue inconnue'],
+ ['accuracy','Réussite','Réussies / issues connues'],['failed','Manquées','Passes manquées'],['unknown','Inconnues','Issue inconnue'],
  ['received','Reçues','Passes reçues'],['beforeShot','Avant tir','Passes avant tir'],['shots','Tirs','Tirs relevés'],
  ['onTarget','Cadrés','Tirs cadrés'],['goals','Buts','Buts relevés'],['count','Positions','Positions relevées']
 ]
@@ -83,12 +83,18 @@ function metric(r,k,detail=false){
    const v=r.estimate
    return v?`≈ ${fr(v.total)}${v.indirect?' *':''}${detail?` <small>(${fr(v.low)} – ${fr(v.high)})</small>`:''}`:'—'
  }
- return r[k]==null?'—':fr(r[k])+(k==='accuracy'?' %':'')
+ if(k==='accuracy'){
+   const known=(r.completed||0)+(r.failed||0)
+   if(!known)return '—'
+   const pct=known>=10&&r.accuracy!=null?'<small>'+fr(r.accuracy)+' %</small>':''
+   return '<span class="hd-ratio">'+r.completed+'/'+known+pct+'</span>'
+ }
+ return r[k]==null?'—':fr(r[k])
 }
 function individualStats(d,which,r){
  return `<section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'N° '+r.number} · ${esc(d.teams[which].name)}</h2>
  <dl>${fields.map(([key,,label])=>`<div><dt>${label}</dt><dd>${metric(r,key,true)}</dd></div>`).join('')}</dl>
- <p class="hd-note">${r.estimate?.indirect?'* Estimation indirecte fondée sur les réceptions et la part moyenne de passes non attribuées. ':''}Un tiret indique une valeur non documentée. Le taux de réussite porte sur les passes dont l’issue est connue.</p></section>`
+ <p class="hd-note">${r.estimate?.indirect?'* Estimation indirecte fondée sur les réceptions et la part moyenne de passes non attribuées. ':''}Un tiret indique une valeur non documentée. La réussite indique les passes réussies sur celles dont l’issue est connue. Le pourcentage apparaît à partir de 10 issues connues.</p></section>`
 }
 function connections(d,idx,which,r){
  const pairs=d.connections[idx][which]
@@ -112,14 +118,15 @@ function connections(d,idx,which,r){
 function squad(d,idx,which,group){
  const team=d.individual[idx][which],total=d.periods[idx].sides[which]
  const attributed=team.reduce((v,r)=>v+(r.passes||0),0)
+ const unattributed=(total.failed||0)-team.reduce((v,r)=>v+(r.failed||0),0)
  const tracked=team.reduce((v,r)=>v+(r.count||0),0)
  return `<section class="hd-box hd-squad" data-group="${group}">
  <div class="hd-squad-title"><div class="hd-switch" role="group" aria-label="Équipe">${d.teams.map((t,i)=>`<button class="${clubColor(i)}" data-side="${i}" aria-pressed="${i===which}">${esc(t.name)}</button>`).join('')}</div>
- <p>${total.passes?`${attributed} passes attribuées sur ${total.passes} comptées`:'Aucune passe documentée'}<br>${fr(tracked)} positions avec dossard sur ${fr(total.count)}</p></div>
+ <p>${total.passes?`${attributed} passes attribuées sur ${total.passes} comptées`:'Aucune passe documentée'}${unattributed>0?`<br><strong>Passes manquées sans passeur identifié · ${unattributed} sur ${total.failed}</strong>`:''}<br>${fr(tracked)} positions avec dossard sur ${fr(total.count)}</p></div>
  <div class="hd-groups" role="group" aria-label="Statistiques affichées">${[['volume','Passes'],['accuracy','Précision'],['links','Échanges'],['shots','Tirs'],['tracking','Suivi']].map(([k,label])=>`<button data-group-key="${k}" aria-pressed="${group===k}">${label}</button>`).join('')}</div>
  <table><caption class="hd-reader">Statistiques individuelles de ${esc(d.teams[which].name)}</caption><thead><tr><th scope="col">Joueur</th>${fields.map(([k,label,desc])=>`<th class="k-${k}" scope="col" title="${desc}">${label}</th>`).join('')}</tr></thead>
  <tbody>${team.map(r=>`<tr><th scope="row"><a href="#joueur/${which}/${r.number}" aria-label="Fiche · ${playerLabel(d,which,r.number)}"><span class="hd-number ${clubColor(which)}">${r.number}</span><span>${givenName(d,which,r.number)||'N° '+r.number}</span></a></th>${fields.map(([k])=>`<td class="k-${k}">${metric(r,k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
- <p class="hd-note">Sélectionnez un joueur pour consulter sa fiche. Un tiret indique une donnée manquante.${team.some(p=>p.estimate?.indirect)?' * Estimation indirecte, sans passe attribuée au départ.':''}</p>
+ <p class="hd-note">La réussite indique les passes réussies sur celles dont l’issue est connue. Le pourcentage apparaît à partir de 10 issues connues. Un tiret indique une donnée manquante.${team.some(p=>p.estimate?.indirect)?' * Estimation indirecte, sans passe attribuée au départ.':''}</p>
  </section>`
 }
 function intervals(d,idx){
