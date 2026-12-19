@@ -769,3 +769,38 @@ body{container-type:inline-size}
  .second-switch:has(>h2){margin:14px 0 10px}
  .second-switch h2{display:none}
 }
+
+
+.match-book>details{border-top:1px solid var(--line);margin-top:12px}
+.match-book>details>summary{cursor:pointer;font-size:14px;font-weight:625;padding-top:13px}
+.match-book>details>summary small{float:right;color:var(--muted);font-size:12px;font-weight:550}
+.match-book .hd-register{border:0;margin:12px 0}
+.match-book .hd-register h2{display:none}
+.match-book .hd-register .hd-note{margin-top:6px}
+
+
+.hd-details .hd-attribution{padding:10px 12px;border-radius:7px;background:#f3f5f8;line-height:1.55;color:#454d5b}
+
+
+/* Terrain et échanges de la reprise */
+.mt-terrain,.mt-links{min-width:0}
+.mt-terrain h2,.mt-links h2{margin:0}
+.mt-terrain>.hd-pitch-title{justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mt-terrain .ft-return{margin:0}
+.mt-pickers,.mt-links li{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.mt-pickers{margin:16px 0 12px;flex-wrap:wrap}
+.mt-terrain .hd-actions{flex-wrap:wrap}
+.mt-terrain .hd-actions button{flex:1 0 auto;padding:7px 8px}
+.mt-terrain .hd-clock-list{max-height:244px;overflow:auto}
+.mt-terrain .hd-key button{font:inherit;font-weight:650;color:inherit;background:transparent;border:none;cursor:pointer}
+.mt-terrain .mt-key{margin:8px 0 12px;font-size:12px}
+.mt-terrain [data-plot]{min-width:0}
+.mt-links ul{list-style:none;padding:0;margin:13px 0 0}
+.mt-links li{justify-content:start;padding:9px 0;font-size:13px;border-top:1px solid var(--line);flex-wrap:wrap}
+.mt-links li b{margin-left:auto;font-variant-numeric:tabular-nums}
+.mt-links a,.hd-register a{color:inherit;text-underline-offset:3px}
+.mt-links li .hd-crest{width:24px;height:24px;object-fit:contain}
+.xi-head{flex-wrap:wrap;gap:12px}
+@media(max-width:520px){.mt-terrain .hd-actions button{flex:1 0 40%}.mt-terrain .hd-map-teams,.mt-pickers .hd-switch{width:100%}.mt-pickers button{flex:1}.mt-links li{font-size:12px;gap:6px}.mt-links a{overflow-wrap:anywhere;max-width:38%}.xi-head .hd-periods{max-width:100%}}
+
+.xi-body[data-after="true"] .xi-badge[data-readings="1"]{border-style:dashed;background:#223a38;color:white}

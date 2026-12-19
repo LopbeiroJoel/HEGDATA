@@ -81,8 +81,8 @@ function territory(r,which){
    <div><span>${labels[0]} <b>${fr(pct)} %</b></span><span>${labels[1]} <b>${fr(100-pct)} %</b></span></div>
    <div class="hd-territory-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`
 }
-function playingField(label,empty='',arrows=null){
- return `<div class="hd-field" role="img" aria-label="${label} Hégenheim défend à gauche.">
+function playingField(label,empty='',arrows=null,second=false){
+ return `<div class="hd-field" role="img" aria-label="${label} Hégenheim défend à ${second?'droite':'gauche'}.">
  ${arrows===null?'<canvas width="880" height="560" aria-hidden="true"></canvas>':''}
  <svg viewBox="0 0 110 70" fill="none" stroke="white" stroke-width=".27" aria-hidden="true">
  <rect x="2.5" y="1.5" width="105" height="67"/><path d="M55 1.5v67M2.5 15h16.5v40H2.5M2.5 26H8v18H2.5M2.5 31.3H.8v7.4h1.7M19 27.69a9.15 9.15 0 0 1 0 14.62M107.5 15H91v40h16.5M107.5 26H102v18h5.5M107.5 31.3h1.7v7.4h-1.7M91 27.69a9.15 9.15 0 0 0 0 14.62"/>
@@ -156,6 +156,9 @@ function passBoard(d,idx,which,r,result,chosen,broad){
  const label=`${name}, ${esc(d.periods[idx].label)}. ${visible.length} ${visible.length===1?'passe représentée':'passes représentées'}. Traits pleins pour les réussites, tirets pour les échecs et pointillés pour les issues inconnues.`
  const msg=!r.passes?'Aucune passe attribuée sur cette période':'Aucune passe avec une issue et un trajet connus'
  const count=all.length===1?'1 passe tracée':all.length+' passes tracées'
+ const unresolved=d.matchStats?.periods[idx][which]
+ const open=(unresolved?.passes||0)-(unresolved?.namedPasses||0)
+ const caution=open&&(!r.passes||r.passes<4)?` ${open} passes de l’équipe restent sans auteur sur cette période.`:''
  const note=broad?`${count}${r.extra?', dont '+r.extra+' à vérifier. L’astérisque et le cercle creux signalent un départ probable.':'.'}`:`${count} sur ${r.passes||0} ${r.passes===1?'passe attribuée':'passes attribuées'}.${r.unknown?' Issue inconnue pour '+r.unknown+' passe'+(r.unknown>1?'s':'')+'.':''}`
  const toggle=`<div class="hd-breadth" role="group" aria-label="Niveau de vérification"><button data-broad="1" aria-pressed="${broad}">Vue élargie · ${strict.length+added.length}</button><button data-broad="0" aria-pressed="${!broad}">Issue et auteur connus · ${strict.length}</button></div>`
  const timeline=visible.map(([a,i])=>`<button type="button" data-time-index="${i}" aria-label="${passDescription(a,which)}" title="${passDescription(a,which)}" aria-pressed="${i===chosen}"><i class="outcome-${a[1]}${a[9]?' maybe':''}"></i>${gameClock(a[8])}${a[9]?' *':''}</button>`).join('')
@@ -163,7 +166,7 @@ function passBoard(d,idx,which,r,result,chosen,broad){
  ${playingField(label,visible.length?'':msg,paths)}
  <div class="hd-key"><span>${attack}</span>${visible.length?`<label class="hd-isolate"><span class="hd-reader">Isoler une passe</span><select data-isolate aria-label="Isoler une passe"><option value="">${visible.length===1?'Un tracé':'Tous les tracés ('+visible.length+')'}</option>${visible.map(([a,i])=>`<option value="${i}" ${chosen===i?'selected':''}>${passDescription(a,which)}</option>`).join('')}</select></label>`:''}</div>
  ${timeline?`<div class="hd-clock-list" role="group" aria-label="Heures de départ">${timeline}</div>`:''}
- <div class="hd-coverage"><p class="hd-note" aria-live="polite">${chosen!==null?passDescription(all[chosen],which)+'. ':''}${note}${visible.some(([a])=>a[7])?' Une diagonale vers la touche reste à vérifier.':''}${all.length?' Sélectionnez un horaire ou une flèche pour isoler le geste. Positions approximatives.':''}</p></div>`
+ <div class="hd-coverage"><p class="hd-note" aria-live="polite">${chosen!==null?passDescription(all[chosen],which)+'. ':''}${note}${caution}${visible.some(([a])=>a[7])?' Une diagonale vers la touche reste à vérifier.':''}${all.length?' Sélectionnez un horaire ou une flèche pour isoler le geste. Positions approximatives.':''}</p></div>`
 }
 
 function pitch(d,idx,which,r,href,points,passing=false,result=0,chosen=null,broad=true,directory=false){
@@ -188,7 +191,7 @@ function pitch(d,idx,which,r,href,points,passing=false,result=0,chosen=null,broa
  <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}${r.count&&r.sampleMinutes<=3?' · Échantillon trop court pour dégager une zone habituelle.':''}</p>${footer}</div></section>`
 }
 const fields=[
- ['passes','Comptées','Passes comptées'],['extra','À vérifier','Départs à vérifier'],['completed','Réussies','Passes réussies'],
+ ['passes','Comptées','Passes attribuées'],['extra','À vérifier','Départs à vérifier'],['completed','Réussies','Passes réussies'],
  ['accuracy','Réussite','Réussies / issues connues'],['failed','Manquées','Passes manquées'],['unknown','Inconnues','Issue inconnue'],
  ['received','Reçues','Passes reçues'],['beforeShot','Avant tir','Passes avant tir'],['shots','Tirs','Tirs relevés'],
  ['onTarget','Cadrés','Tirs cadrés'],['goals','Buts','Buts en 1re mi-temps'],['count','Positions','Positions relevées']
@@ -202,9 +205,12 @@ function metric(r,k,detail=false){
  }
  return r[k]==null?'—':fr(r[k])
 }
-function individualStats(d,which,r){
+function individualStats(d,which,r,idx){
+ const team=d.matchStats.periods[idx][which]
+ const missing=(team.passes||0)-(team.namedPasses||0)
+ const evidence=missing?`<p class="hd-note hd-attribution">${missing} des ${team.passes} passes relevées pour ${which?'Sierentz':'Hégenheim'} n’ont pas de passeur identifié. La fiche du joueur reste partielle.</p>`:''
  return `<section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'N° '+r.number} · ${esc(clubName(d.teams[which].name))}</h2>
- <dl>${fields.map(([key,,label])=>`<div><dt>${label}</dt><dd>${metric(r,key,true)}</dd></div>`).join('')}</dl>
+ ${evidence}<dl>${fields.map(([key,,label])=>`<div><dt>${label}</dt><dd>${metric(r,key,true)}</dd></div>`).join('')}</dl>
  <p class="hd-note">Les départs à vérifier restent hors du total compté. Un tiret indique une valeur non documentée. La réussite indique les passes réussies sur celles dont l’issue est connue. Le pourcentage apparaît à partir de 10 issues connues.</p></section>`
 }
 function connections(d,idx,which,r){
@@ -286,7 +292,7 @@ function statLine(sides,heading,key,denominator){
 function laneBoard(sides){
  return `<div class="hd-lanes">${sides.map((s,i)=>`<div class="hd-corridor ${clubColor(i)}" aria-label="${i?'Sierentz':'Hégenheim'}, départs dans le sens de l’attaque">
  <svg viewBox="0 0 180 104" aria-hidden="true" fill="none" stroke="white" opacity=".58"><path d="M4 99V4H176V99M45 4v30h90V4M69 4v10h42V4M4 98h172M70 98a20 20 0 0 1 40 0M73 34a20 20 0 0 0 34 0"/><circle cx="90" cy="24" r="1.5" fill="white"/></svg>
- ${['left','centre','right'].map((k,j)=>`<div style="--fill:${s.mapped ? .12+.75*s[k]/s.mapped:0}"><b>${s.mapped?Math.round(100*s[k]/s.mapped)+' %':'—'}</b><small>${['Gauche','Axe','Droite'][j]}</small></div>`).join('')}</div>`).join('')}</div>`
+ ${['left','centre','right'].map((k,j)=>`<div style="--fill:${(s.starts??s.mapped) ? .12+.75*s[k]/(s.starts??s.mapped):0}"><b>${(s.starts??s.mapped)?Math.round(100*s[k]/(s.starts??s.mapped))+' %':'—'}</b><small>${['Gauche','Axe','Droite'][j]}</small></div>`).join('')}</div>`).join('')}</div>`
 }
 function periodClock(d,second){return gameClock(second+(d.second?2700:0))}
 function playerPath(d,side,n,idx){
@@ -312,19 +318,96 @@ function uncertainShots(){
 function logbook(d,idx){
  const {from,to}=d.periods[idx]
  const rows=d.departures.filter(([s])=>s>=from&&s<to)
+ const receiver=r=>d.second?r[5]:d.receivers?.[d.departures.indexOf(r)]||0
+ const identity=(club,n)=>givenName(d,club,n)||'N° '+n
  const base=rows.filter(v=>v[4]!==2).length
  const chart=rows.length-base
- const fmt=([s,side,n,outcome,status])=>[periodClock(d,s),side?'Sierentz':'Hégenheim',n?(givenName(d,side,n)||'N° '+n):'Non identifié',['Manquée','Réussie','Inconnue'][outcome],['Relevée','Dossard probable','Passe probable'][status]]
- const csv=['Temps;Équipe;Passeur;Issue;Statut',...rows.map(r=>fmt(r).join(';'))].join('\r\n')
+ const unattributed=(s,side)=>side===0&&d.second&&s===d.keeperAt?'Gardien d’Hégenheim':side===0&&!d.second&&s===2010?'N° 9 · identité à confirmer':'Passeur à confirmer'
+ const fmt=([s,side,n,outcome,status])=>[periodClock(d,s),side?'Sierentz':'Hégenheim',n?(givenName(d,side,n)||'N° '+n):unattributed(s,side),['Manquée','Réussie','Inconnue'][outcome],['Relevée','Dossard probable','Passe probable'][status]]
+ const csv=['Temps;Équipe;Passeur;Issue;Statut;Destinataire',...rows.map(r=>[...fmt(r),receiver(r)?identity(r[1],receiver(r)):''].join(';'))].join('\r\n')
  const list=d.matchStats.bins.filter(b=>b.from>=from&&b.from<to).map(b=>{
   const group=rows.filter(([s])=>s>=b.from&&s<b.to)
   const items=group.map(r=>{
     const [time,club,player,issue,status]=fmt(r)
-    return `<li><time>${time}</time>${crest(r[1])}<span class="hd-reader">${club}</span><div>${r[2]?`<a href="${playerPath(d,r[1],r[2],idx)}">${player}</a>`:player}${r[4]?`<small>${status}</small>`:''}</div><span>${issue}</span></li>`
+    const dest=receiver(r)
+    const link=n=>`<a href="${playerPath(d,r[1],n,idx)}">${identity(r[1],n)}</a>`
+    return `<li><time>${time}</time>${crest(r[1])}<span class="hd-reader">${club}</span><div>${r[2]?link(r[2]):player}${r[4]?`<small>${status}</small>`:''}${dest?`<small>Vers ${link(dest)}</small>`:''}</div><span>${issue}</span></li>`
   }).join('')
   return `<details><summary>${periodClock(d,b.from)} – ${periodClock(d,Math.round(b.to))} <small>${group.length?group.length+' départ'+(group.length>1?'s':''):'Non renseigné'}</small></summary>${items?'<ol>'+items+'</ol>':'<p class="hd-note">Aucun départ documenté sur cet intervalle.</p>'}</details>`
  }).join('')
  return `<section class="hd-box hd-register"><h2>Départs de passe</h2><p class="hd-note">${base} passes relevées${chart?' et '+chart+' départs probables':''}. Les gestes sans numéro restent dans la liste. Ouvrez une tranche pour voir les horaires.</p>${list}<a class="hd-download" download="HEGDATA-passes-MT${d.second?2:1}-${idx}.csv" href="data:text/csv;charset=utf-8,%EF%BB%BF${encodeURIComponent(csv)}">Télécharger le relevé CSV ↓</a></section>`
+}
+// Les cartes de reprise gardent les coordonnées caméra. Seul le sens du jeu est inversé.
+function spatialPanel(d,idx,side=0,number=0){
+ const target='#xi/seconde/'+side+'/'+idx+(number?'/'+number:'')
+ return `<section class="hd-box hd-pitch mt-terrain" data-spatial data-club="${side}" data-number="${number}">
+   <div class="hd-pitch-title"><h2>${number?'Carte du joueur':'Carte des équipes'}</h2><a class="ft-return" href="${target}" data-go-xi>XI dynamique →</a></div>
+   <div data-plot></div></section>`
+}
+function drawSpatial(host,d,idx){
+ const box=host.querySelector('[data-spatial]')
+ if(!box)return
+ let side=+box.dataset.club,num=+box.dataset.number,filter=0,index=null,points=false
+ let mode=num&&!d.passArrows[idx][side].some(r=>r[0]===num)&&d.individual[idx][side].some(p=>p.number===num&&p.count)?'heat':'passes'
+ const plot=box.querySelector('[data-plot]')
+ const render=()=>{
+   const p=d.periods[idx],m=p.sides[side],club=side?'Sierentz':'Hégenheim'
+   const metric=num?d.individual[idx][side].find(r=>r.number===num):collectiveReport(p,side)
+   const head=`<div class="mt-pickers">${num?'':teamTabs(d,side,'data-map-team')}${mapChoices(mode,false)}</div>`
+   const dir=side?'Sierentz attaque →':'← Hégenheim attaque'
+   const xi=box.querySelector('[data-go-xi]')
+   xi.href=(d.xiSecondPath||'#xi/seconde')+'/'+side+'/'+idx+(num&&metric.count?'/'+num:'')
+   if(mode==='heat'){
+     const key=metric.count?fr(metric.count)+' positions'+(num?' attribuées à ce joueur.':' observées, y compris les joueurs sans numéro lisible.'):'Aucune position attribuée sur cet intervalle.'
+     plot.innerHTML=head+playingField(club+' · '+key,metric.count?'':'Aucun appui identifié',null,true)+territory(metric,1-side)+
+       `<div class="hd-key"><span>${dir}</span>${metric.count>=10?num?'<button type="button" class="hd-map-mode" data-density>'+(points?'Voir la densité':'Points seuls')+'</button>':'<span>Faible <i></i> Forte</span>':''}</div>
+       <div class="hd-coverage"><p class="hd-note">${key} ${num?'Ces séquences courtes ne décrivent pas le poste habituel.':'La caméra suit le jeu. Les zones hors champ ne sont pas mesurées.'}</p></div>`
+     if(metric.count)paint(plot.querySelector('canvas'),metric,points)
+     return
+   }
+   const all=d.passArrows[idx][side].filter(a=>!num||a[0]===num)
+   const entries=all.map((a,i)=>[a,i]).filter(([a])=>!filter||a[1]===[null,1,0,2][filter])
+   const filters=['Toutes','Réussies','Manquées','Inconnues'].map((l,k)=>{
+     const n=k?all.filter(a=>a[1]===[null,1,0,2][k]).length:all.length
+     return `<button type="button" data-result="${k}" aria-pressed="${filter===k}" ${k&&!n?'disabled':''}>${l} <b>${n}</b></button>`
+   }).join('')
+   const missing=d.departures.filter(([s,c,n],j)=>p.from<=s&&s<p.to&&c===side&&(!num||n===num)&&d.origins[j].length===2)
+   const starts=missing.map(r=>{const [x,y]=d.origins[d.departures.indexOf(r)];return `<circle fill="none" stroke="#fff" stroke-width=".34" r=".86" cx="${2.5+x*1.05}" cy="${1.5+y*.67}"><title>${periodClock(d,r[0])} · Départ seul</title></circle>`}).join('')
+   const name=a=>a[0]?playerLabel(d,side,a[0]):!side&&a[8]===d.keeperAt?'Gardien d’Hégenheim':club
+   const desc=a=>name(a)+' · '+passDescription([...a.slice(0,8),2700+a[8]],1-side)
+   const arrows=entries.slice().sort((x,y)=>Number(x[1]===index)-Number(y[1]===index)).map(([a,i])=>passGlyph([...a.slice(0,8),2700+a[8]],i,1-side,index)).join('')
+   const dates=entries.map(([a,i])=>`<button type="button" data-time-index="${i}" aria-label="${desc(a)}" title="${desc(a)}" aria-pressed="${i===index}"><i class="outcome-${a[1]}"></i>${periodClock(d,a[8])}</button>`).join('')
+   const msg=entries.length||!filter&&missing.length?'':'Aucun trajet attribué sur cet intervalle'
+   const caption=index===null?all.length+' trajets sur '+(all.length+missing.length)+' départs relevés.':desc(all[index])+'.'
+   plot.innerHTML=head+`<div class="hd-actions" role="group" aria-label="Résultat des passes">${filters}</div>`+
+      playingField(club+', '+entries.length+' trajectoires',msg,arrows+(!filter&&index===null?starts:''),true)+
+      `<div class="hd-key"><span>${dir}</span>${index===null?'':'<button type="button" data-clear>Tout voir</button>'}</div>
+      <p class="hd-note mt-key">Trait plein · réussie &nbsp; / &nbsp; Tirets · manquée &nbsp; / &nbsp; Points · issue inconnue</p>
+      <div class="hd-clock-list" role="group" aria-label="Heures de départ">${dates}</div>
+      <div class="hd-coverage"><p class="hd-note" aria-live="polite">${caption} ${!filter&&missing.length&&index===null?'Cercle blanc · départ seul, arrivée masquée. ':''}Positions estimées sur la vidéo.</p></div>`
+ }
+ box.onclick=e=>{
+   const hit=e.target.closest('button,[data-vector]')
+   if(!hit)return
+   const a=hit.dataset
+   if(a.vector!=null||a.timeIndex!=null){const i=+(a.vector??a.timeIndex);index=index===i?null:i}
+   else if(a.density!=null)points=!points
+   else{
+     index=null
+     if(a.mapTeam!=null){side=+a.mapTeam;filter=0}
+     if(a.view)mode=a.view
+     if(a.result!=null)filter=+a.result
+   }
+   const focus=hit.getAttributeNames().find(k=>k.startsWith('data-'))
+   render()
+   if(focus)plot.querySelector('['+focus+'="'+hit.getAttribute(focus)+'"]')?.focus?.({preventScroll:true})
+ }
+ render()
+}
+function pairTable(d,idx){
+ const list=d.connections[idx].flatMap((pairs,side)=>pairs.map(([a,b,n])=>[side,a,b,n])).sort((a,b)=>b[3]-a[3])
+ const person=(s,n)=>`<a href="${playerPath(d,s,n,idx)}">${playerLabel(d,s,n)}</a>`
+ return list.length?`<section class="hd-box mt-links"><h2>Passes réussies entre joueurs</h2><ul>${list.map(([s,a,b,n])=>`<li>${crest(s)}${person(s,a)}<span aria-label="vers">→</span>${person(s,b)}<b>${n}</b></li>`).join('')}</ul></section>`:''
 }
 function detailed(d,idx){
  const s=d.matchStats.periods[idx]
@@ -337,22 +420,22 @@ function detailed(d,idx){
    ['Tirs cadrés','onTarget'],['Tirs hors cadre','offTarget'],...(d.second?[['Cadrage incertain','shotUnknown'],['Buts','goal']]:[['Tirs bloqués','blocked']]),['Dans la surface','insideBox'],['Hors de la surface','outsideBox']
  ])
  const attack=block('Attaque',[
-   ...(d.second?[]:[['Passes dans le camp adverse','oppositionHalfCompleted','oppositionHalf'],['Passes dans le dernier tiers','finalThirdCompleted','finalThird'],['Entrées dans le dernier tiers','finalThirdEntries'],['Entrées dans la surface','boxEntries']]),['Centres réussis','accurateCrosses','knownCrosses'],['Centres sans issue connue','unknownCrosses']
+   ...([['Passes dans le camp adverse','oppositionHalfCompleted','oppositionHalf'],['Passes dans le dernier tiers','finalThirdCompleted','finalThird'],['Entrées dans le dernier tiers','finalThirdEntries'],['Entrées dans la surface','boxEntries']]),['Centres réussis','accurateCrosses','knownCrosses'],['Centres sans issue connue','unknownCrosses']
  ],d.second?'Les centres en jeu sont comptés parmi les passes. Les coups de pied arrêtés sont exclus des centres.':'Une entrée correspond à une passe réussie depuis l’extérieur de la zone. Les centres sont décomptés séparément sur les actions reconnues.')
  const passing=block('Passes',[
-   ['Part des passes relevées','passShare'],['Passes réussies','completed'],['Passes manquées','failed'],['Issue inconnue','unknown'],...(d.second?[['Issues connues','known']]:[['Dans son camp','ownHalfCompleted','ownHalf'],['Passes courtes','shortCompleted','short'],['Passes moyennes','mediumCompleted','medium'],['Passes longues','completedLong','long']])
+   ['Part des passes relevées','passShare'],['Passes réussies','completed'],['Passes manquées','failed'],['Issue inconnue','unknown'],...([['Issues connues','known'],['Dans son camp','ownHalfCompleted','ownHalf'],['Passes courtes','shortCompleted','short'],['Passes moyennes','mediumCompleted','medium'],['Passes longues','completedLong','long']])
  ],d.second?'Les parts comparent uniquement les départs documentés. Les deux clubs ne sont pas observés avec la même fréquence.':'La part des passes ne mesure pas la possession. Les longueurs sont approximatives, avec des seuils de 10 et 30 m sur un terrain de référence de 105 × 68 m.')
- const spaces=d.second?'':block('Départs par couloir',[
+ const spaces=block('Départs par couloir',[
    ['Vers l’avant','forwardCompleted','forward'],['Latérales','sidewaysCompleted','sideways'],['En retrait','backwardCompleted','backward']
- ],'Chaque équipe attaque vers le haut. '+coverage,laneBoard(s))
+ ],'Chaque équipe attaque vers le haut. '+(d.second?'Les couloirs incluent les départs sans arrivée visible. Les distances et directions portent sur les trajets d’issue connue. ':'')+coverage,laneBoard(s))
  const defence=block('Défense et gardiens',[
-   ...(d.second?[['Sauvetages sur la ligne','lineSaves']]:[['Interventions de champ','fieldStops'],['Ballons repris par le gardien','keeperRecoveries']]),['Arrêts sur tir','saves']
- ],d.second?'Seuls les arrêts certains sont comptés. Un sauvetage sur la ligne par un défenseur est classé séparément.':'Les deux premières lignes concernent la première intervention sur une passe adverse manquée, hors arrêts de jeu.')
+   ['Interventions de champ','fieldStops'],...(d.second?[['Sauvetages sur la ligne','lineSaves']]:[['Ballons repris par le gardien','keeperRecoveries']]),['Arrêts sur tir','saves']
+ ],d.second?'Les interventions recensent les reprises visibles sur une passe adverse manquée. Les sauvetages sur la ligne sont séparés des arrêts du gardien.':'Les deux premières lignes concernent la première intervention sur une passe adverse manquée, hors arrêts de jeu.')
  const actors=block('Échanges entre joueurs',[
    ['Passeurs différents','passers'],['Passes avec auteur connu','namedPasses'],['Réceptions attribuées','namedReceivers'],['Deux joueurs identifiés','linked'],['Liaisons distinctes','pairs']
  ],'Une liaison est comptée une fois par sens de passe. Un dossard non identifié reste au collectif.')
- return `<div class="hd-stack">${overall}${shots}${shotTable(d,idx)}${attack}${defence}${logbook(d,idx)}</div><div class="hd-stack">${passing}${spaces}${actors}${intervals(d,idx)}${d.second?secondLeaders(d,idx):''}
- <details class="hd-box hd-missing"><summary>Données non mesurées</summary><p class="hd-note">${d.second?'Les positions individuelles, les longueurs de passe, les couloirs et les entrées dans le dernier tiers ne sont pas établis après la pause. ':''}Possession, xG, grosses occasions, duels, tacles, fautes, cartons, hors-jeu, corners, courses et distances n’ont pas de relevé fiable pour cette période.</p></details></div>`
+ return `<div class="hd-stack">${overall}${shots}${shotTable(d,idx)}${attack}${defence}${logbook(d,idx)}</div><div class="hd-stack">${d.second?spatialPanel(d,idx):''}${passing}${spaces}${actors}${pairTable(d,idx)}${intervals(d,idx)}${d.second?secondLeaders(d,idx):''}
+ <details class="hd-box hd-missing"><summary>Données non mesurées</summary><p class="hd-note">${d.second?'Les cartes incluent uniquement les relevés situables. ':''}Possession, xG, grosses occasions, duels, tacles, fautes, cartons, hors-jeu, corners, courses et distances n’ont pas de relevé fiable pour cette période.</p></details></div>`
 }
 
 // Horloges des périodes séparées pour que les arrêts de jeu restent du bon côté de la pause.
@@ -367,35 +450,61 @@ function highlights(d,side,r){
  if(!rows.length)return ''
  return `<aside class="ft-highlight"><strong>${playerLabel(d,side,r.number)} · Après la pause</strong>${rows.map(([t,c,n,out,a])=>`<a href="#stats/seconde"><time>${clockHalf(2,t)}</time> ${n!==r.number?'Passe décisive':out==='goal'?'But au second poteau':finishes[out]} <span aria-hidden="true">↗</span></a>`).join('')}</aside>`
 }
+// Cumuler les effectifs documentés avant de calculer les rapports. Les horloges restent distinctes.
 function matchOverview(d){
  const combined=recordedShots(d).flatMap((a,i)=>a.map(row=>[i+1,...row]))
- const tally=fn=>[0,1].map(side=>combined.filter(([half,t,c,n,kind,pass])=>c===side&&fn(kind,n,pass)).length)
- const item=(label,pair)=>{
-   const max=Math.max(...pair,1)
-   return `<div class="hd-stat"><div><b>${fr(pair[0])}</b><span>${label}</span><b>${fr(pair[1])}</b></div><div class="hd-track" aria-hidden="true">${pair.map((v,k)=>`<i class="${clubColor(k)}" style="--share:${100*v/max}%"></i>`).join('')}</div></div>`
- }
+ const parts=[d,halfData(d)]
+ const sides=[0,1].map(side=>{
+   const halves=parts.map(p=>p.matchStats.periods[0][side])
+   const counts={}
+   for(const k of ['passes','completed','failed','unknown','known','goal','shots','onTarget','offTarget','shotUnknown','insideBox','outsideBox','saves','beforeShot','crosses','knownCrosses','accurateCrosses','unknownCrosses','namedPasses','namedReceivers','linked']){
+     const ns=halves.map(x=>x[k])
+     counts[k]=ns.every(Number.isFinite)?ns[0]+ns[1]:null
+   }
+   counts.passers=new Set(parts.flatMap(p=>p.individual[0][side].filter(r=>r.passes).map(r=>r.number))).size
+   counts.pairs=new Set(parts.flatMap(p=>p.connections[0][side].map(([a,b])=>a+'>'+b))).size
+   counts.shooters=new Set(combined.filter(r=>r[2]===side&&r[3]).map(r=>r[3])).size
+   counts.anonymous=counts.passes-counts.namedPasses
+   return counts
+ })
+ const block=(title,rows,note='',more='',extra='')=>`<section class="hd-box hd-breakdown ${extra}"><h2>${title}</h2>${sideLabels(d)}
+   ${rows.map(a=>statLine(sides,...a)).join('')}${note?`<p class="hd-note">${note}</p>`:''}${more}</section>`
+ const overview=block('Aperçu du match',[
+   ['Buts','goal'],['Passes relevées','passes'],['Réussite sur issues connues','completed','known'],['Tirs','shots'],['Tirs cadrés','onTarget'],['Arrêts du gardien','saves'],['Centres relevés','crosses'],['Passes avant un tir','beforeShot']
+ ],'La réussite est calculée sur les gestes dont l’issue est connue. Les passes probables sont exclues.')
+ const passing=block('Passes',[
+   ['Passes réussies','completed'],['Passes manquées','failed'],['Issue inconnue','unknown'],['Avec passeur identifié','namedPasses'],['Sans passeur identifié','anonymous'],['Réceptions attribuées','namedReceivers']
+ ],'Une passe sans numéro reste comptée pour son équipe. Les joueurs hors champ ne sont pas identifiés par déduction.')
+ const shots=block('Tirs',[
+   ['Buts','goal'],['Tirs relevés','shots'],['Cadrés confirmés','onTarget'],['Non cadrés','offTarget'],['Cadrage incertain','shotUnknown'],['Tireurs identifiés','shooters'],['Dans la surface','insideBox'],['Hors de la surface','outsideBox']
+ ],'Un sauvetage sur la ligne compte comme un tir cadré.',uncertainShots(),'ft-numbers')
+ const combinations=block('Jeu collectif',[
+   ['Passeurs différents','passers'],['Deux joueurs identifiés','linked'],['Liaisons distinctes','pairs'],['Centres réussis','accurateCrosses','knownCrosses'],['Centres sans issue connue','unknownCrosses']
+ ],'Chaque liaison est comptée une fois par sens de passe sur les deux mi-temps.')
+ const rows=parts.flatMap(part=>part.periods.slice(1).map(p=>`<tr><th scope="row">${esc(p.label)}</th>${['passes','completed'].map(k=>`<td>${p.sides.map((s,i)=>`<span class="${clubColor(i)}">${fr(s[k])}</span>`).join('')}</td>`).join('')}</tr>`))
+ const times=`<section class="hd-box hd-intervals"><h2>Passes par période</h2>${sideLabels(d)}<table><thead><tr><th>Période</th><th>Relevées</th><th>Réussies</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+ <p class="hd-note">Le dernier intervalle de chaque mi-temps inclut le temps additionnel.</p></section>`
  const row=([half,t,c,n,out,a])=>{
    const player=n?`<a href="${half===2?'#joueur/'+c+'/'+n+'/seconde/0':playerPath(d,c,n,0)}">${playerLabel(d,c,n)}</a>`:(c?'Sierentz':'Hégenheim')
    const helper=out==='goal'&&a?`<small>Centre de <a href="#joueur/0/${a}/seconde/0">${givenName(d,c,a)}</a></small>`:''
    return `<li class="${out==='goal'?'ft-goal':''}"><time>${clockHalf(half,t)}</time>${crest(c)}<div>${player}${helper}</div><span>${finishes[out]}</span></li>`
  }
  const group=half=>`<li class="ft-break">${half===1?'Première':'Deuxième'} mi-temps</li>`+combined.filter(v=>v[0]===half).map(row).join('')
- return `<div class="hd-columns ft-columns">
- <section class="hd-box ft-numbers"><h2>Comparaison des équipes</h2>${sideLabels(d)}
- ${item('Buts',tally(k=>k==='goal'))}
- ${item('Tirs relevés',tally(()=>true))}
- ${item('Cadrés confirmés',tally(k=>['goal','saved','line','target'].includes(k)))}
- ${item('Non cadrés',tally(k=>k==='wide'))}
- ${item('Cadrage incertain',tally(k=>k==='unclear'))}
- ${item('Tireurs identifiés',[0,1].map(side=>new Set(combined.filter(r=>r[2]===side&&r[3]).map(r=>r[3])).size))}
- <p class="hd-note">Les tirs sont ceux retrouvés sur la vidéo. Un sauvetage sur la ligne compte comme un tir cadré.</p>
- ${uncertainShots()}
- </section>
- <section class="hd-box ft-timeline"><h2>Chronologie des tirs</h2><ol>${group(1)+group(2)}</ol></section>
+ const sum=key=>sides.reduce((n,r)=>n+r[key],0)
+ const records=parts.map((p,i)=>{
+    const entries=p.departures.filter(r=>r[4]!==2)
+    return `<details><summary>${i?'Deuxième':'Première'} mi-temps <small>${entries.length} passes</small></summary>${logbook({...p,departures:entries,receivers:p.receivers?.filter((_,j)=>p.departures[j]?.[4]!==2)},0)}</details>`
+ })
+ return `<p class="second-note"><b>Relevé partiel</b> · ${sum('passes')} passes documentées, dont ${sum('namedPasses')} avec un passeur identifié. La seconde période est moins couverte.</p>
+ <div class="hd-columns hd-full-stats">
+ <div class="hd-stack">${overview}${shots}
+ <section class="hd-box ft-timeline"><h2>Chronologie des tirs</h2><ol>${group(1)+group(2)}</ol></section></div>
+ <div class="hd-stack">${passing}${times}${combinations}
+ <section class="hd-box match-book"><h2>Départs de passe</h2>${records.join('')}</section></div>
  </div>`
 }
 function halfData(d){
- return {...d,...d.afterBreak,second:true,shotLog:d.afterBreak.shots,passArrows:null}
+ return {...d,...d.afterBreak,second:true,shotLog:d.afterBreak.shots}
 }
 function halfNav(scope){
  return `<div class="hd-periods hd-halves" role="group" aria-label="Période du bilan">
@@ -427,12 +536,12 @@ export function attachBalance(host,d,view,state={}){
  let mode=scope===1?'passes':'shots'
  const render=()=>{
    const chart=scope?momentum(part,mode,scope):completeChart(d,mode)
-   const heading=home?'':`<div class="hd-filters ft-head"><h2>Statistiques</h2>${halfNav(scope)}</div>`
+   const heading=home?'':`<div class="hd-filters ft-head"><h2>Statistiques détaillées</h2>${halfNav(scope)}</div>`
    if(!scope){
      const details=(title,href,sides,txt)=>`<div><h3>${title}</h3><span>${sides[0].passes} passes d’Hégenheim · ${sides[1].passes} de Sierentz</span><p>${txt}</p><a href="#stats/${href}">Détail de la ${title.toLowerCase()} →</a></div>`
      host.innerHTML=chart+heading+matchOverview(d)+`<section class="hd-box ft-period-cards">
      ${details('Première mi-temps','premiere',d.periods[0].sides,'Tirs, passes, couloirs et positions individuelles.')}
-     ${details('Deuxième mi-temps','seconde',d.afterBreak.periods[0].sides,'Tirs, passes et joueurs identifiés. Le relevé est partiel.')}</section>`
+     ${details('Deuxième mi-temps','seconde',d.afterBreak.periods[0].sides,'Tirs, passes, couloirs, cartes et échanges. Relevé partiel.')}</section>`
      return
    }
    const sides=part.matchStats.periods[idx]
@@ -444,11 +553,13 @@ export function attachBalance(host,d,view,state={}){
        <div class="hd-filters ft-subfilter"><strong>Deuxième mi-temps</strong>${quarterNav(part,idx)}</div>${note}
        <div class="hd-columns hd-full-stats"><div class="hd-stack"><section class="hd-box hd-breakdown"><h2>Comparaison des équipes</h2>${sideLabels(d)}${rows.map(a=>statLine(sides,...a)).join('')}
        <a class="ft-return" href="#stats/seconde">Statistiques détaillées →</a></section>${shotTable(part,idx)}</div>
-       <div class="hd-stack">${secondLeaders(part,idx)}${intervals(part,idx)}</div></div>`
+       <div class="hd-stack">${spatialPanel(part,idx)}${secondLeaders(part,idx)}${intervals(part,idx)}</div></div>`
+     drawSpatial(host,part,idx)
      return
    }
    host.innerHTML=chart+heading+`<div class="hd-filters ft-subfilter"><strong>Détail · ${scope===2?'2e':'1re'} mi-temps</strong>${quarterNav(part,idx)}</div>${note}
    <div class="hd-columns hd-full-stats">${detailed(part,idx)}</div>`
+   if(scope===2)drawSpatial(host,part,idx)
  }
  host.onclick=e=>{
    const period=e.target.closest('button[data-period]'),metric=e.target.closest('button[data-momentum]')
@@ -488,8 +599,8 @@ export function attachSecondSquad(host,d,side,number,interval){
    const info=`<p class="second-note"><b>Relevé partiel</b> · ${total.namedPasses||0} passes attribuées sur ${total.passes||0} relevées pour ${which?'Sierentz':'Hégenheim'}. Un tiret indique une donnée non documentée.</p>`
    const profile=r=>playerPath(data,which,r.number,idx)
    if(!player){
-     const headers=['Joueur','Passes','Réussies','Manquées','Inconnues','Reçues','Tirs','Cadrés','Buts']
-     const row=r=>`<tr><th scope="row"><a href="${profile(r)}"><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'N° '+r.number}</a></th>${['passes','completed','failed','unknown','received','shots','onTarget','goals'].map(k=>`<td>${fr(r[k])}</td>`).join('')}</tr>`
+     const headers=['Joueur','Passes','Réussies','Manquées','Inconnues','Reçues','Avant tir','P. décisives','Tirs','Cadrés','Buts','Positions']
+     const row=r=>`<tr><th scope="row"><a href="${profile(r)}"><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'N° '+r.number}</a></th>${['passes','completed','failed','unknown','received','beforeShot','helpers','shots','onTarget','goals','count'].map(k=>`<td>${fr(r[k])}</td>`).join('')}</tr>`
      host.innerHTML=header+info+`<section class="hd-box second-table">${teamTabs(data,which,'data-side')}<div tabindex="0" role="region" aria-label="Statistiques par joueur"><table>
      <thead><tr>${headers.map(s=>`<th scope="col">${s}</th>`).join('')}</tr></thead><tbody>${team.map(row).join('')}</tbody></table></div>
      <a class="ft-return" href="#stats/seconde">Détail de la deuxième mi-temps →</a></section>`
@@ -506,15 +617,16 @@ export function attachSecondSquad(host,d,side,number,interval){
    const actions=timeline.sort((a,b)=>a[0]-b[0]).map(([t,type,what])=>`<li><time>${periodClock(data,t)}</time><strong>${type}</strong><span>${what}</span></li>`).join('')
    const stakes=data.shots.filter(([t,c,n,out,a])=>t>=from&&t<to&&c===which&&out==='goal'&&(n===kit||a===kit))
    const highlight=stakes.map(([t,c,n])=>`<aside class="ft-highlight"><strong>${n===kit?'But':'Passe décisive'} · ${periodClock(data,t)}</strong><span>${n===kit?'Sur le centre de Tevairoa':'Pour Alexis au second poteau'}</span></aside>`).join('')
-   const stats=[['passes','Passes relevées'],['completed','Réussies'],['failed','Manquées'],['unknown','Issue inconnue'],['accuracy','Réussies / issues connues'],['received','Passes reçues'],['beforeShot','Avant un tir'],['helpers','Passes décisives'],['shots','Tirs'],['onTarget','Tirs cadrés'],['goals','Buts']]
+   const stats=[['passes','Passes relevées'],['completed','Réussies'],['failed','Manquées'],['unknown','Issue inconnue'],['accuracy','Réussies / issues connues'],['received','Passes reçues'],['beforeShot','Avant un tir'],['helpers','Passes décisives'],['shots','Tirs'],['onTarget','Tirs cadrés'],['goals','Buts'],['count','Positions relevées']]
    host.innerHTML=header+highlight+info+`<div class="hd-columns hd-full-stats">
    <section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${kit}</span>${givenName(d,which,kit)||'N° '+kit} · ${esc(clubName(d.teams[which].name))}</h2>
    <dl>${stats.map(([k,label])=>`<div><dt>${label}</dt><dd>${metric(player,k)}</dd></div>`).join('')}</dl></section>
-   <div class="hd-stack"><section class="hd-box second-actions"><h2>Actions identifiées</h2>
+   <div class="hd-stack">${spatialPanel(data,idx,which,kit)}<section class="hd-box second-actions"><h2>Actions identifiées</h2>
    ${actions?'<ol>'+actions+'</ol>':'<p class="hd-note">Aucune action attribuée au joueur dans ce relevé.</p>'}
-   <p class="hd-note">Les passes sont datées au départ du ballon. La position des joueurs et le trajet des passes restent à établir après la pause.</p>
+   <p class="hd-note">Les passes sont datées au départ du ballon. Les gestes sans numéro fiable restent sur la carte de l’équipe.</p>
    <a class="ft-return" href="#stats/seconde">Statistiques de la deuxième mi-temps →</a></section>
    ${connections(data,idx,which,player)}</div></div>`
+   drawSpatial(host,data,idx)
  }
  host.onclick=e=>{
    const target=e.target.closest('button[data-period],button[data-side]')
@@ -552,7 +664,7 @@ export function attachReport(host,data,page='match',state={}){
    let content
    if(page==='stats')content=detailed(data,idx)
    else if(page==='joueurs')content=compare?squad(data,idx,which,group):playerBoard(data,idx,which,r,points,passing,result,chosen,broad,sort)
-   else if(page==='joueur')content=pitch(data,idx,which,r,'',points,passing,result,chosen,broad)+individualStats(data,which,r)+connections(data,idx,which,r)
+   else if(page==='joueur')content=pitch(data,idx,which,r,'',points,passing,result,chosen,broad)+individualStats(data,which,r,idx)+connections(data,idx,which,r)
    else content=(map?collectivePitch(data,idx,mapTeam,map):pitch(data,idx,which,r,url,points,passing,result,chosen,broad))+comparison(data,idx,false)
    const halves=page==='match'&&!data.privateView&&data.afterBreak?.departures?squadHalves('#match','#match/seconde',false):
      !data.privateView&&data.afterBreak?.departures&&['joueurs','joueur'].includes(page)?
