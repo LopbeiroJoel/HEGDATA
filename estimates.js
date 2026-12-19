@@ -68,9 +68,30 @@ export function useEstimates(){
  return new URLSearchParams(location.search).get('mode')!=='releve'
 }
 export function comparisonSwitch(on){
- return `<div class="hd-basis"><div role="group" aria-label="Source des calculs" class="hd-periods"><button type="button" data-basis="1" aria-pressed="${on}">Avec estimations</button><button type="button" data-basis="0" aria-pressed="${!on}">Relevé initial</button></div><span>${on?'Dossards probables inclus dans les cartes. Les taux de réussite restent inchangés.':'Cartes et statistiques avant le recalage des dossards.'}</span></div>`
+ const current=!on?0:new URLSearchParams(location.search).get('mode')==='relecture'?1:2
+ const labels=['Initial','Relecture','Estimation large']
+ return `<div class="hd-basis"><div role="group" aria-label="Source des calculs" class="hd-periods">${[2,1,0].map(i=>`<button type="button" data-basis="${i}" aria-pressed="${current===i}">${labels[i]}</button>`).join('')}</div><span>${['Passes du relevé initial, avant réattribution.','Dossards probables sur les passes relues. Gestes supplémentaires hors total.','Les totaux incluent les gestes possibles et les passeurs estimés par leur placement.'][current]}</span></div>`
+}
+function renewHandler(root){
+ root._basisController?.abort()
+ root._basisController=new AbortController()
+ return root._basisController.signal
 }
 export function bindComparison(root,redraw){
+ root.addEventListener('change',e=>{
+   const select=e.target.closest('select[data-author-key]')
+   if(!select)return
+   const key=select.dataset.authorKey
+   const n=Number(select.value)
+   edits.set(key,n)
+   try{localStorage.setItem('hegdata.choix.'+key,String(n))}catch{}
+   const open=[...root.querySelectorAll('details')].map(e=>e.open)
+   const top=window.scrollY
+   redraw()
+   root.querySelectorAll('details').forEach((el,i)=>{el.open=!!open[i]})
+   root.querySelector('[data-author-key="'+key+'"]')?.focus({preventScroll:true})
+   window.scrollTo(0,top)
+ },{signal:renewHandler(root)})
  const box=root.querySelector('.hd-basis')
  if(!box)return
  box.onclick=e=>{
@@ -78,9 +99,126 @@ export function bindComparison(root,redraw){
    if(!button||button.getAttribute('aria-pressed')==='true')return
    const url=new URL(location.href)
    if(button.dataset.basis==='0')url.searchParams.set('mode','releve')
+   else if(button.dataset.basis==='1')url.searchParams.set('mode','relecture')
    else url.searchParams.delete('mode')
    history.replaceState(null,'',url)
    redraw()
    root.querySelector('.hd-basis [aria-pressed="true"]')?.focus({preventScroll:true})
  }
+}
+
+
+// Les lignes de la vue large sont horodatées. Une affectation ne crée jamais de départ.
+const edits=new Map()
+function readChoice(key){
+ if(edits.has(key))return edits.get(key)
+ try{return Number(localStorage.getItem('hegdata.choix.'+key))||0}catch{return 0}
+}
+function shapeStats(events,flip){
+ const fields='mapped mappedCompleted mappedFailed mappedUncertain forward sideways backward forwardCompleted sidewaysCompleted backwardCompleted short medium long shortCompleted mediumCompleted completedLong ownHalf oppositionHalf ownHalfCompleted oppositionHalfCompleted finalThird finalThirdCompleted finalThirdEntries boxEntries left centre right starts drawn'.split(' ')
+ const s=Object.fromEntries(fields.map(k=>[k,0]))
+ const box=(x,y)=>x>=100-16.5/1.05&&Math.abs(y-50)<=20.16/.68
+ for(const {xy,row} of events){
+   if(!xy.length)continue
+   const [x,y,u,v]=xy.map(n=>flip?100-n:n)
+   s.starts++
+   s[y<100/3?'left':y<200/3?'centre':'right']++
+   if(xy.length!==4)continue
+   s.drawn++
+   if(row[3]===2)continue
+   s.mapped++
+   const dx=(u-x)*1.05,dy=(v-y)*.68,len=Math.hypot(dx,dy)
+   const way=Math.abs(dx)<.38*Math.abs(dy)?'sideways':dx>0?'forward':'backward'
+   const length=len<10?'short':len<30?'medium':'long'
+   const half=x<50?'ownHalf':'oppositionHalf'
+   s[way]++;s[length]++;s[half]++
+   if(x>=200/3)s.finalThird++
+   if(row[3]===1){
+     s.mappedCompleted++;s[way+'Completed']++;s[half+'Completed']++
+     s[length==='long'?'completedLong':length+'Completed']++
+     if(x>=200/3)s.finalThirdCompleted++
+     else if(u>=200/3)s.finalThirdEntries++
+     if(!box(x,y)&&box(u,v))s.boxEntries++
+   }else s.mappedFailed++
+ }
+ return s
+}
+function countIssues(list){
+ const passes=list.length,completed=list.filter(e=>e.row[3]===1).length,failed=list.filter(e=>e.row[3]===0).length
+ const known=completed+failed
+ return {passes,completed,failed,known,unknown:passes-known,accuracy:known?completed*100/known:null}
+}
+function volumeRows(raw,records,h){
+ const jerseys=raw.individual[0].map(t=>t.map(r=>r.number))
+ return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy],j)=>{
+   const key=[h,t,c,i,guess,j].join('-')
+   const allowed=jerseys[c].filter(n=>n!==receiver&&(c||n!==9||!h&&t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
+   const choice=basis&&basis<5?readChoice(key):0
+   const manual=!!choice&&allowed.includes(choice)
+   const n=manual?choice:guess
+   const flag=kind?2:basis?1:0
+   const original=i<0?null:raw.departures[i]
+   const row=[t,c,n,ok,flag,receiver,h?original?.[6]||0:0,h?original?.[7]??null:null]
+   return {row,xy,key,kind,basis,guess,toBasis,relayed,runner,manual,allowed,flip:c!==h,second:!!h}
+ })
+}
+export function volumeView(source,adjustments=source.recalage){
+ const result=estimatedView(source,adjustments)
+ if(!result.assisted||!adjustments.every(a=>a.full?.length))return result
+ for(const [h,part] of [result,result.afterBreak].entries()){
+   const raw=h?source.afterBreak:source
+   const list=volumeRows(raw,adjustments[h].full,h)
+   part.volume=true
+   part.info=list
+   part.hints=[]
+   part.departures=list.map(e=>e.row)
+   part.origins=list.map(e=>e.xy)
+   part.receivers=list.map(e=>e.row[5])
+   part.periods=structuredClone(raw.periods)
+   part.connections=[]
+   part.passArrows=[]
+   for(const [i,p] of part.periods.entries()){
+     const events=list.filter(({row:[t]})=>p.from<=t&&t<p.to)
+     part.connections.push([[],[]]);part.inferredPairs[i]=[[],[]]
+     part.passArrows.push([[],[]])
+     for(const c of [0,1]){
+       const own=events.filter(e=>e.row[1]===c)
+       const s=part.matchStats.periods[i][c]
+       const pairs=new Map()
+       const namedPasses=own.filter(e=>!e.basis).length
+       const open=own.filter(e=>!e.row[2]).length
+       const receivers=own.filter(e=>e.row[5])
+       for(const entry of own){
+         const {row:[t,,n,ok,flag,dest],xy,basis,relayed}=entry
+         if(xy.length===4)part.passArrows[i][c].push([n,ok,...xy,dest,relayed,t,flag])
+         if(!dest||!n||ok!==1)continue
+         const key=n*100+dest
+         pairs.set(key,1+(pairs.get(key)||0))
+       }
+       part.connections[i][c]=[...pairs].map(([key,n])=>[Math.floor(key/100),key%100,n])
+       const stats={...countIssues(own),...shapeStats(own,c!==h),passShare:events.length?100*own.length/events.length:null,
+         namedPasses,open,probable:own.length-namedPasses-open,withNumber:own.length-open,passers:new Set(own.map(e=>e.row[2]).filter(Boolean)).size,
+         namedReceivers:receivers.length,linked:receivers.filter(e=>e.row[2]).length,pairs:pairs.size,
+         candidates:own.filter(e=>e.kind).length,checked:own.filter(e=>!e.kind).length,
+         automatic:own.filter(e=>e.kind===2).length,located:own.filter(e=>e.xy.length).length,
+         spatial:own.filter(e=>[2,3,4].includes(e.basis)).length,manual:own.filter(e=>e.manual).length}
+       Object.assign(s,stats)
+       Object.assign(p.sides[c],stats)
+       for(const r of part.individual[i][c]){
+         const attempts=own.filter(e=>e.row[2]===r.number)
+         const received=receivers.filter(e=>e.row[5]===r.number)
+         const counts=countIssues(attempts)
+         const direct=attempts.filter(e=>!e.basis).length
+         Object.assign(r,counts,{volume:true,direct,extra:0,probable:0,possible:attempts.filter(e=>e.kind).length,
+           withNumber:attempts.length||null,assigned:attempts.length-direct,received:received.length||null,
+           probableReceived:received.filter(e=>e.toBasis).length,distribution:shapeStats(attempts,c!==h),attempts})
+         if(!attempts.length)for(const k of ['passes','known','unknown','completed','failed'])r[k]=null
+       }
+     }
+   }
+ }
+ return result
+}
+export function projectedView(source,adjustments=source.recalage){
+ return new URLSearchParams(location.search).get('mode')==='relecture'?estimatedView(source,adjustments):volumeView(source,adjustments)
 }

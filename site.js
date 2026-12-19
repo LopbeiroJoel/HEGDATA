@@ -1,6 +1,6 @@
-import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=estim20a'
-import {attachLineup} from './lineup.js?v=estim20a'
-import {estimatedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=estim20a'
+import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=passes20a'
+import {attachLineup} from './lineup.js?v=passes20a'
+import {projectedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=passes20a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -12,9 +12,9 @@ const filters={onMap(byTeam,team){
  const hash=byTeam?'#equipe/'+team:'#match'
  if(location.hash!==hash)history.replaceState(null,'',hash)
 }}
-let data,initial,assisted
+let data,initial
 function render(){
- data=useEstimates()?assisted:initial
+ data=useEstimates()?projectedView(initial):initial
  if(location.hash==='#main'){root.focus();return}
  const [page,team,number,view]=location.hash.slice(1).split('/')
  const xiSecond=page==='xi'&&team==='seconde'
@@ -57,11 +57,10 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=estim20a')
+   const r=await fetch('./match.json?v=passes20a')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data
-   assisted=estimatedView(data)
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')
    const skip=location.hash==='#main'
    if(skip)history.replaceState(null,'','#match')
