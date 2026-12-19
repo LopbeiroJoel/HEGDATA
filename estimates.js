@@ -110,9 +110,19 @@ export function bindComparison(root,redraw){
 
 // Les lignes de la vue large sont horodatées. Une affectation ne crée jamais de départ.
 const edits=new Map()
-function readChoice(key){
- if(edits.has(key))return edits.get(key)
- try{return Number(localStorage.getItem('hegdata.choix.'+key))||0}catch{return 0}
+// L'ancien identifiant se terminait par le rang de la passe dans le registre.
+// Une reprise ajoutée avant celle-ci ne doit pas faire disparaître une correction.
+function savedChoices(){
+ const saved=new Map()
+ try{
+   for(const name of Object.keys(localStorage)){
+     if(!name.startsWith('hegdata.choix.'))continue
+     const key=name.slice('hegdata.choix.'.length)
+     const prefix=key.replace(/^(\d+-\d+-\d+--?\d+-\d+)-\d+$/,'$1')
+     if(prefix===key||!saved.has(prefix))saved.set(prefix,Number(localStorage.getItem(name))||0)
+   }
+ }catch{}
+ return saved
 }
 function shapeStats(events,flip){
  const fields='mapped mappedCompleted mappedFailed mappedUncertain forward sideways backward forwardCompleted sidewaysCompleted backwardCompleted short medium long shortCompleted mediumCompleted completedLong ownHalf oppositionHalf ownHalfCompleted oppositionHalfCompleted finalThird finalThirdCompleted finalThirdEntries boxEntries left centre right starts drawn'.split(' ')
@@ -149,11 +159,12 @@ function countIssues(list){
  return {passes,completed,failed,known,unknown:passes-known,accuracy:known?completed*100/known:null}
 }
 function volumeRows(raw,records,h){
+ const saved=savedChoices()
  const jerseys=raw.individual[0].map(t=>t.map(r=>r.number))
- return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy],j)=>{
-   const key=[h,t,c,i,guess,j].join('-')
+ return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy])=>{
+   const key=[h,t,c,i,guess].join('-')
    const allowed=jerseys[c].filter(n=>n!==receiver&&(c||n!==9||!h&&t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
-   const choice=basis&&basis<5?readChoice(key):0
+   const choice=basis&&basis<5?(edits.get(key)??saved.get(key)??0):0
    const manual=!!choice&&allowed.includes(choice)
    const n=manual?choice:guess
    const flag=kind?2:basis?1:0
