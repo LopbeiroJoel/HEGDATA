@@ -1,4 +1,4 @@
-import {fixtureHero,summary,attachReport} from './matchday.js?v=passes19'
+import {fixtureHero,summary,attachReport} from './matchday.js?v=global19'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -6,13 +6,18 @@ document.querySelector('.skip').onclick=event=>{
  event.preventDefault()
  root.focus()
 }
-const filters={}
+const filters={onMap(global,team){
+ const hash=global?'#global'+(team===-1?'':'/'+team):'#match'
+ if(location.hash!==hash)history.replaceState(null,'',hash)
+}}
 let data
 function render(){
  if(location.hash==='#main'){root.focus();return}
  const [page,team,number]=location.hash.slice(1).split('/')
  const detail=page==='joueur'&&/^[01]$/.test(team)&&data.individual[0][team].some(r=>r.number===Number(number))
- if(detail){filters.which=+team;filters.number=+number}
+ if(detail){filters.which=+team;filters.number=+number;filters.global=false}
+ if(page==='global'){filters.global=true;filters.mapTeam=/^[01]$/.test(team)?+team:-1}
+ if(page==='match'&&filters.global)filters.onMap(true,filters.mapTeam)
  const tab=detail?'joueur':['stats','joueurs'].includes(page)?page:'match'
  for(const a of document.querySelectorAll('nav a')){
    if(a.hash==='#'+(detail?'joueurs':tab))a.setAttribute('aria-current','page')
@@ -27,7 +32,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=passes19')
+   const r=await fetch('./match.json?v=global19')
    if(!r.ok)throw Error('match')
    data=await r.json()
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')

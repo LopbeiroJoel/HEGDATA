@@ -334,4 +334,32 @@ body{container-type:inline-size}
 .hd-ratio small{font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap}
 .hd-squad-title strong{color:var(--ink);font-weight:630}
 @media(max-width:480px){.hd-details .hd-ratio{flex-direction:column;align-items:flex-end;gap:0;padding:4px 0}}
+.hd-map-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.hd-map-header+.hd-player-nav .hd-pick select{max-width:none;text-align:center;text-align-last:center}
+.hd-map-header+.hd-player-nav button{width:44px}
+.hd-map-switch button{min-height:34px;padding:0 12px}
+.hd-map-teams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;border-radius:9px;background:#f1f2f5}
+.hd-map-teams button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:7px;font-size:13px;font-weight:600;color:var(--muted);overflow-wrap:anywhere;min-width:0}
+.hd-map-teams .hd-shirt{width:21px}
+.hd-map-teams button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #16213424;color:var(--ink);font-weight:710}
+.hd-map-teams button:hover{color:var(--accent)}
+.hd-collective .hd-key{min-height:32px}
+@media(max-width:700px){
+ .hd-map-switch{width:auto}
+ .hd-map-switch button{min-height:37px;font-size:12px;padding:0 10px}
+ .hd-map-header h2{font-size:17px}
+ .hd-map-teams{grid-template-columns:.94fr 1.16fr 1fr;gap:2px}
+ .hd-map-teams button{min-height:39px;font-size:12px;gap:3px}
+ .hd-map-teams .hd-shirt{width:17px}
+}
+@media(max-width:420px){
+ .hd-map-header{gap:9px}
+ .hd-map-switch{width:100%}
+ .hd-map-switch button{font-size:13px}
+}
+@media(max-width:370px){
+ .hd-map-teams .hd-shirt{display:none}
+ .hd-collective .hd-territory span{display:grid;gap:2px}
+ .hd-collective .hd-territory span+span{text-align:right}
+}
 

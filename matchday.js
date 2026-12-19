@@ -48,10 +48,52 @@ function territory(r,which){
  const [left,right]=r.halves
  if(!(left+right>0))return ''
  const pct=Math.round(1000*left/(left+right))/10
- const labels=which?['Camp adverse','Son camp']:['Son camp','Camp adverse']
+ const labels=which===-1?['Camp d’Hégenheim','Camp de Sierentz']:which?['Camp adverse','Son camp']:['Son camp','Camp adverse']
  return `<div class="hd-territory" role="group" aria-label="Répartition du temps observé">
    <div><span>${labels[0]} <b>${fr(pct)} %</b></span><span>${labels[1]} <b>${fr(100-pct)} %</b></span></div>
    <div class="hd-territory-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`
+}
+function playingField(label,empty=''){
+ return `<div class="hd-field" role="img" aria-label="${label} Hégenheim défend à gauche.">
+ <canvas width="880" height="560" aria-hidden="true"></canvas>
+ <svg viewBox="0 0 110 70" fill="none" stroke="white" stroke-width=".27" aria-hidden="true">
+ <rect x="2.5" y="1.5" width="105" height="67"/><path d="M55 1.5v67M2.5 15h16.5v40H2.5M2.5 26H8v18H2.5M2.5 31.3H.8v7.4h1.7M19 27.69a9.15 9.15 0 0 1 0 14.62M107.5 15H91v40h16.5M107.5 26H102v18h5.5M107.5 31.3h1.7v7.4h-1.7M91 27.69a9.15 9.15 0 0 0 0 14.62"/>
+ <circle cx="55" cy="35" r="9.15"/><g fill="white"><circle cx="55" cy="35" r=".32"/><circle cx="13.5" cy="35" r=".35"/><circle cx="96.5" cy="35" r=".35"/></g></svg>
+ ${empty?`<strong>${empty}</strong>`:''}</div>`
+}
+function mapHeader(global){
+ return `<div class="hd-map-header"><h2>Zones de présence</h2>
+ <div class="hd-switch hd-map-switch" role="group" aria-label="Vue de la carte">
+ <button type="button" data-map="player" aria-pressed="${!global}">Par joueur</button>
+ <button type="button" data-map="global" aria-pressed="${global}">Globale</button></div></div>`
+}
+// Les deux grilles sont en coordonnées terrain. Un relevé avec dossard est déjà inclus.
+function collectiveReport(period,scope){
+ const sides=scope===-1?period.sides:[period.sides[scope]]
+ const spots=[],halves=[0,0]
+ if(!sides.every(s=>s.grid?.length===640))return {count:0,spots,halves,collective:true}
+ for(let k=0;k<640;k++){
+   const seconds=sides.reduce((sum,s)=>sum+s.grid[k],0)
+   if(!(seconds>0))continue
+   const x=k%32,y=Math.floor(k/32)
+   halves[x<16?0:1]+=seconds
+   spots.push([(x+.5)*100/32,(y+.5)*100/20,seconds])
+ }
+ const count=spots.length?sides.reduce((sum,s)=>sum+(s.count||0),0):0
+ return {collective:true,count,spots,halves}
+}
+function collectivePitch(d,idx,scope,r){
+ const names=['Les deux équipes',...d.teams.map(t=>t.name)]
+ const controls=names.map((name,i)=>`<button type="button" data-map-team="${i-1}" aria-pressed="${scope===i-1}" aria-label="${esc(name)}">${i?shirt(i-1):''}${i?esc(name.replace(/^FC /,'')):'Les deux'}</button>`).join('')
+ const note=r.count?`${fr(r.count)} positions observées, avec ou sans dossard identifié.`:'Aucune position disponible sur cette période.'
+ const label=esc(names[scope+1])+', '+esc(d.periods[idx].label)+'. '+note
+ const direction=scope===-1?'Les deux équipes':scope===0?'Hégenheim attaque →':'← Sierentz attaque'
+ return `<section class="hd-box hd-pitch hd-collective">${mapHeader(true)}
+ <div class="hd-map-teams" role="group" aria-label="Équipes sur la carte">${controls}</div>
+ ${playingField(label,r.count?'':'Aucune position disponible')}
+ ${territory(r,scope)}
+ <div class="hd-key"><span>${direction}</span>${r.count?'<span>Faible <i></i> Forte</span>':''}</div>
+ <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note} ${r.count?'La couleur indique la concentration des joueurs sur le terrain.':''}</p></div></section>`
 }
 function pitch(d,idx,which,r,href,points){
  const name=[givenName(d,which,r.number),esc(d.teams[which].name)].filter(Boolean).join(', ')
@@ -60,17 +102,12 @@ function pitch(d,idx,which,r,href,points){
  const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} ${Math.round(r.seconds)===1?'observée':'observées'} (${pct>0&&pct<.1?'&lt; 0,1':fr(pct)} % de la période)${r.sampleMinutes?` · Présence documentée sur ${r.sampleMinutes} des ${Math.ceil((interval.to-interval.from)/60)} minutes`:''}`:'Aucun relevé individuel sur cette période.'
  const legend=r.count>=10&&!points?'<span>0 s <i></i> 10 s et +</span>':'<span>Points relevés</span>'
  const step=(dir,text)=>`<button data-step="${dir}" type="button" aria-label="${text}" title="${text}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${dir===1?'M6 3l5 5-5 5':'M10 3L5 8l5 5'}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
- return `<section class="hd-box hd-pitch"><div class="hd-pitch-title"><h2>Présence individuelle</h2>
- <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div></div>
- <div class="hd-field" role="img" aria-label="${name}, numéro ${r.number}. ${note} Hégenheim défend à gauche.">
- <canvas width="880" height="560" aria-hidden="true"></canvas>
- <svg viewBox="0 0 110 70" fill="none" stroke="white" stroke-width=".27" aria-hidden="true">
- <rect x="2.5" y="1.5" width="105" height="67"/><path d="M55 1.5v67M2.5 15h16.5v40H2.5M2.5 26H8v18H2.5M2.5 31.3H.8v7.4h1.7M19 27.69a9.15 9.15 0 0 1 0 14.62M107.5 15H91v40h16.5M107.5 26H102v18h5.5M107.5 31.3h1.7v7.4h-1.7M91 27.69a9.15 9.15 0 0 0 0 14.62"/>
- <circle cx="55" cy="35" r="9.15"/><g fill="white"><circle cx="55" cy="35" r=".32"/><circle cx="13.5" cy="35" r=".35"/><circle cx="96.5" cy="35" r=".35"/></g></svg>
- ${r.count?'':`<strong>Aucune position attribuée à ce joueur</strong>`}</div>
+ return `<section class="hd-box hd-pitch">${href?mapHeader(false):'<div class="hd-pitch-title"><h2>Présence individuelle</h2>'}
+ <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div>${href?'':'</div>'}
+ ${playingField(`${name}, numéro ${r.number}. ${note}`,r.count?'':'Aucune position attribuée à ce joueur')}
  ${territory(r,which)}
  <div class="hd-key"><span>${which?'← Sierentz attaque':'Hégenheim attaque →'}</span>${r.count?legend:''}${r.count>=10?`<button type="button" class="hd-map-mode" data-density aria-label="${points?'Voir la densité sur le terrain':'Points seuls sur le terrain'}">${points?'Voir la densité':'Points seuls'}</button>`:''}</div>
- <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}${r.count&&r.sampleMinutes<=3?' · Échantillon trop court pour dégager une zone habituelle.':''}</p>${href?`<a href="${esc(href)}">Fiche du n° ${r.number}</a>`:''}</div></section>`
+ <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}${r.count&&r.sampleMinutes<=3?' · Échantillon trop court pour dégager une zone habituelle.':''}</p>${href?`<a href="${esc(href)}">Fiche du n° ${r.number}</a>`:'<a href="#global">Carte globale du match</a>'}</div></section>`
 }
 const fields=[
  ['passes','Comptées','Passes comptées'],['estimate','Estimées','Passes estimées'],['completed','Réussies','Passes réussies'],
@@ -144,22 +181,23 @@ export function summary(){
  return '<div class="hd-report"></div>'
 }
 export function attachReport(host,data,page='match',state={}){
- let {idx=0,which=0,number=4,group='volume',points=false}=state
+ let {idx=0,which=0,number=4,group='volume',points=false,global=false,mapTeam=-1}=state
  const draw=()=>{
    const p=data.periods[idx],team=data.individual[idx][which]
    const r=team.find(v=>v.number===number)||team.find(v=>v.count)||team[0]
+   const map=page==='match'&&global?collectiveReport(p,mapTeam):null
    const url=state.profileUrl?state.profileUrl(which,r.number,idx):`#joueur/${which}/${r.number}`
    const heading={match:'Vue d’ensemble',stats:'Comparatif des équipes',joueurs:'Statistiques par joueur',joueur:'Fiche du joueur'}[page]
    let content
    if(page==='stats')content=comparison(data,idx,true)+'<div class="hd-stack">'+intervals(data,idx)+(idx===0?projection(data):'')+'</div>'
    else if(page==='joueurs')content=squad(data,idx,which,group)
    else if(page==='joueur')content=pitch(data,idx,which,r,'',points)+individualStats(data,which,r)+connections(data,idx,which,r)
-   else content=pitch(data,idx,which,r,url,points)+comparison(data,idx,false)
+   else content=(map?collectivePitch(data,idx,mapTeam,map):pitch(data,idx,which,r,url,points))+comparison(data,idx,false)
    host.innerHTML=`${page==='joueur'?'<a class="hd-back" href="#joueurs">Tous les joueurs</a>':''}<div class="hd-filters"><h2>${heading}</h2><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
    <div class="hd-columns">${content}</div>`
    state.onPeriod?.(idx)
    const canvas=host.querySelector('canvas')
-   if(canvas)paint(canvas,r,points)
+   if(canvas)paint(canvas,map||r,map?false:points)
  }
  host.onchange=e=>{
    if(!e.target.matches('[data-pick]'))return
@@ -170,6 +208,18 @@ export function attachReport(host,data,page='match',state={}){
    host.querySelector('[data-pick]').focus({preventScroll:true})
  }
  host.onclick=e=>{
+   const mode=e.target.closest('button[data-map],button[data-map-team]')
+   if(mode){
+     const key=mode.hasAttribute('data-map')?'data-map':'data-map-team'
+     const value=mode.getAttribute(key)
+     if(key==='data-map')global=value==='global'
+     else mapTeam=Number(value)
+     Object.assign(state,{global,mapTeam})
+     state.onMap?.(global,mapTeam)
+     draw()
+     host.querySelector('['+key+'="'+value+'"]').focus({preventScroll:true})
+     return
+   }
    if(e.target.closest('[data-density]')){
      points=!points
      state.points=points
@@ -206,21 +256,25 @@ function paint(canvas,r,points){
  layer.width=W;layer.height=H
  const c=layer.getContext('2d'),image=c.createImageData(W,H),field=new Float32Array(W*H)
  const xFor=x=>10+4.2*x,yFor=y=>6+2.68*y
+ // Sur les cartes collectives, même échelle de densité relative pour les deux clubs et les quatre périodes.
+ const sigma=r.collective?11.2:8,radius=Math.ceil(3*sigma)
+ const intensity=r.collective?6/(.025*(r.halves[0]+r.halves[1]||1)):.6
  if(!points&&r.count>=10)for(const [x,y,t] of r.spots){
    const u=xFor(x),v=yFor(y)
-   for(let j=Math.max(6,Math.floor(v-24));j<Math.min(274,v+25);j++)
-    for(let i=Math.max(10,Math.floor(u-24));i<Math.min(430,u+25);i++)
-      field[j*W+i]+=t*Math.exp(-((i-u)**2+(j-v)**2)/128)
+   for(let j=Math.max(6,Math.floor(v-radius));j<Math.min(274,v+radius+1);j++)
+    for(let i=Math.max(10,Math.floor(u-radius));i<Math.min(430,u+radius+1);i++)
+      field[j*W+i]+=t*Math.exp(-((i-u)**2+(j-v)**2)/(2*sigma*sigma))
  }
  const ramp=[[15,100,72],[15,153,95],[60,203,111],[158,219,77],[251,218,74],[255,144,36],[234,48,29]]
  for(let n=0;n<field.length;n++){
-   const level=Math.min(5.999,.6*field[n]),i=Math.floor(level)
+   const level=Math.min(5.999,intensity*field[n]),i=Math.floor(level)
    const stripe=Math.floor(((n%W)-10)/35)%2===0 ? 1 : .92
    for(let k=0;k<3;k++)image.data[4*n+k]=(ramp[i][k]+(level-i)*(ramp[i+1][k]-ramp[i][k]))*(level<1?stripe+(1-stripe)*level:1)
    image.data[4*n+3]=255
  }
  c.putImageData(image,0,0)
  ctx.drawImage(layer,0,0,canvas.width,canvas.height)
+ if(r.collective)return
  ctx.fillStyle='white';ctx.lineWidth=1.65;ctx.strokeStyle='#143932'
  for(const [x,y] of r.spots){
    ctx.beginPath();ctx.arc(xFor(x)*2,yFor(y)*2,points||r.count<10?5:3.1,0,2*Math.PI);ctx.fill();ctx.stroke()
