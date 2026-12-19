@@ -807,3 +807,41 @@ body{container-type:inline-size}
 .mt-jump{display:block;color:inherit;font:inherit;width:100%;border:0;background:transparent;padding:7px 0;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px}
 .mt-jump:hover,.mt-jump:focus-visible{color:#bb1232}
 .mt-terrain .hd-field:focus-visible{outline:2px solid #127456;outline-offset:3px}
+.hd-basis{display:flex;align-items:center;justify-content:space-between;margin:14px 0 0;gap:8px 18px;flex-wrap:wrap}
+.hd-basis .hd-periods{display:flex;flex:0 0 auto;max-width:100%;margin:0;padding:3px;gap:2px;background:#e6e9ed;border-radius:10px}
+.hd-basis .hd-periods button{padding-inline:13px;font-size:13px}
+.hd-basis>span{font-size:12px;color:#505865;max-width:540px}
+.hd-source{display:block;color:#525c69;font-size:12px;font-weight:450;margin-top:3px;line-height:1.55}
+.hd-details .hd-balance{font-size:13px;line-height:1.55;margin:10px 0 8px;padding:10px 0;border-block:1px solid var(--line)}
+.hd-probable{font-size:11px;color:#805212;font-weight:650;white-space:nowrap}
+.xi-body .xi-pitch .xi-badge[data-limited=true]{border:2px dashed #fff}
+.xi-body .xi-pitch .xi-badge[data-inferred=true]{background:#f8efd9;color:#463309;border-color:#745318}
+.xi-focus>span small{white-space:normal;line-height:1.4}
+@media(max-width:620px){
+.hd-basis .hd-periods{width:100%}
+.hd-basis .hd-periods button{flex:1;padding-inline:5px}
+.hd-basis>span{font-size:11.5px}
+.xi-focus{height:auto;min-height:64px;flex-wrap:wrap}
+.xi-focus>span{min-width:0}
+}
+.hd-box.hd-all-players{scroll-margin-top:82px;margin:18px 0;padding:clamp(12px,2vw,24px)}
+.hd-all-players>.hd-map-teams{margin:16px 0}
+.hd-all-players .hd-download{display:inline-block;color:var(--accent);font-weight:620;font-size:13px;margin-top:12px}
+.hd-all-players .hd-note{margin-top:14px}
+.hd-all-players>.hd-switch,.hd-all-players>.hd-periods{margin:15px 0}
+.hd-register-table{max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.hd-register-table table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;font-size:13px;text-align:right}
+.hd-register-table :is(th,td){padding:10px 11px;border-bottom:1px solid var(--line);font-weight:500}
+.hd-register-table tr>:first-child{position:sticky;left:0;text-align:left;background:white;border-right:1px solid var(--line);font-weight:650}
+.hd-register-table th span{margin-right:8px}
+.hd-register-table thead th{color:#555f69;font-size:12px}
+.hd-register-table tr:hover td,.hd-register-table tr:hover th{background:#f4f6f7}
+.hd-register-table td.hd-combined{background:#f0f3f5;font-weight:720}
+.hd-register-table a{color:#a11632;display:block;font-weight:600}
+.hd-register-table a:hover{text-decoration:underline}
+.xi-isolated{display:flex;align-items:center;gap:7px;min-height:38px;font-size:12px;cursor:pointer;color:#4a5360}
+.xi-isolated input{margin:0;width:16px;height:16px;accent-color:var(--ink)}
+@media(max-width:540px){.hd-register-table :is(th,td){padding:10px 7px;font-size:12px}.hd-register-table tr>:first-child{max-width:132px}}
+.hd-note.hd-inferred-pairs{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;color:#754c0d}
+.hd-candidates{list-style:none;padding-inline-start:0;margin:6px 0 0;font-size:13px}
+.hd-candidates li{display:flex;justify-content:space-between;padding:6px 0}

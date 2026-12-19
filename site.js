@@ -1,5 +1,6 @@
-import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=terrain2d'
-import {attachLineup} from './lineup.js?v=terrain2d'
+import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=estim20a'
+import {attachLineup} from './lineup.js?v=estim20a'
+import {estimatedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=estim20a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -11,8 +12,9 @@ const filters={onMap(byTeam,team){
  const hash=byTeam?'#equipe/'+team:'#match'
  if(location.hash!==hash)history.replaceState(null,'',hash)
 }}
-let data
+let data,initial,assisted
 function render(){
+ data=useEstimates()?assisted:initial
  if(location.hash==='#main'){root.focus();return}
  const [page,team,number,view]=location.hash.slice(1).split('/')
  const xiSecond=page==='xi'&&team==='seconde'
@@ -31,16 +33,17 @@ function render(){
  filters.passing=!!data.passArrows&&(!detail||view!=='presence')
  if(page==='joueurs')filters.compare=false
  const recap=page==='stats'&&data.afterBreak
- const foot=recap&&!team?'Match · 48:21 et 49:08':homeSecond||xiSecond||second||recap&&team==='seconde'?'2e mi-temps · 45:00 – 94:08':'1re mi-temps · 00:00 – 48:21'
+ const foot=recap&&(!team||team==='joueurs')?'Match · 48:21 et 49:08':homeSecond||xiSecond||second||recap&&team==='seconde'?'2e mi-temps · 45:00 – 94:08':'1re mi-temps · 00:00 – 48:21'
  const tab=detail?'joueur':['stats','joueurs','xi'].includes(page)?page:'match'
  for(const a of document.querySelectorAll('nav a')){
    if(a.hash.split('/')[0]==='#xi')a.href=homeSecond||xiSecond||second||recap&&team==='seconde'?'#xi/seconde':'#xi'
    if(a.hash.split('/')[0]==='#'+(detail?'joueurs':tab))a.setAttribute('aria-current','page')
    else a.removeAttribute('aria-current')
  }
- document.title='HEGDATA · '+({xi:'XI dynamique · ',stats:'Statistiques · ',joueurs:'Joueurs · ',joueur:'N° '+filters.number+' · '}[tab]||'')+'FC Hégenheim – FC Sierentz Kappelen'
- root.innerHTML='<h1 class="hd-reader">FC Hégenheim – FC Sierentz Kappelen</h1>'+fixtureHero(data)+summary()+
+ document.title='HEGDATA · '+({xi:'XI dynamique · ',stats:'Statistiques · ',joueurs:'Joueurs · ',joueur:'N° '+number+' · '}[tab]||'')+'FC Hégenheim – FC Sierentz Kappelen'
+ root.innerHTML='<h1 class="hd-reader">FC Hégenheim – FC Sierentz Kappelen</h1>'+fixtureHero(data)+comparisonSwitch(!!data.assisted)+summary()+
   '<footer class="hd-footer"><span>FC Hégenheim · '+foot+'</span><button>Lire la méthode</button></footer>'
+ bindComparison(root,render)
  root.querySelector('footer button').onclick=()=>about.showModal()
  if(tab==='xi')attachLineup(root.querySelector('.hd-report'),data,{
    side:xiSecond?number:team,index:xiSecond?view:number,number:xiSecond?location.hash.split('/')[4]:view,second:xiSecond,
@@ -49,13 +52,16 @@ function render(){
  else if(recap||homeSecond)attachBalance(root.querySelector('.hd-report'),data,homeSecond?'reprise':team,filters)
  else if(second&&(detail||page==='joueurs'))attachSecondSquad(root.querySelector('.hd-report'),data,detail?team:number,detail?number:null,detail?location.hash.split('/')[4]:view)
  else attachReport(root.querySelector('.hd-report'),data,tab,filters)
- window.scrollTo(0,0)
+ if(recap&&team==='joueurs')root.querySelector('.hd-all-players').scrollIntoView()
+ else window.scrollTo(0,0)
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=terrain2d')
+   const r=await fetch('./match.json?v=estim20a')
    if(!r.ok)throw Error('match')
    data=await r.json()
+   initial=data
+   assisted=estimatedView(data)
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')
    const skip=location.hash==='#main'
    if(skip)history.replaceState(null,'','#match')

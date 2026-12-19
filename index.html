@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HEGDATA · FC Hégenheim – FC Sierentz Kappelen</title>
-<meta name="description" content="FC Hégenheim – FC Sierentz Kappelen. Résultat, tirs, passes et fiches des joueurs par mi-temps. Positions moyennes avant la pause.">
+<meta name="description" content="FC Hégenheim – FC Sierentz Kappelen. Résultat, tirs, passes et fiches des joueurs par mi-temps. Positions moyennes sur les deux périodes.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="./hd.svg" type="image/svg+xml">
 <link rel="preload" href="./fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fonts/barlow-match.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./tribunes.webp" as="image">
-<link rel="stylesheet" href="./hegdata.css?v=terrain2d">
+<link rel="stylesheet" href="./hegdata.css?v=estim20a">
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -28,14 +28,15 @@
 <noscript>Activez JavaScript pour consulter les cartes du match.</noscript></main>
 <dialog id="hd-about" aria-labelledby="about-title"><h2 id="about-title">Comment lire ces données ?</h2>
 <p>Les tirs et les passes relevés couvrent les deux périodes du 15 novembre 2026. Le relevé de la seconde période est partiel. Les cartes des deux périodes situent les observations dans le sens de la vidéo. Un cercle blanc sans flèche indique une arrivée masquée. Un tiret indique une valeur inconnue.</p>
+<p><strong>Avec estimations.</strong> Le suivi rapproche les positions voisines dans le temps et compare plusieurs lectures du maillot. Le dossard proposé peut être erroné. Les passes déjà comptées dont le passeur est probable restent distinctes des gestes supplémentaires à vérifier. Ces derniers sont exclus des totaux et de la réussite.</p>
 <p><strong>Passes.</strong> La vidéo a été décodée sur les deux périodes. La première dure 48 min 21 s et le compteur de la deuxième repart à 45:00. Après la pause, 54 passes ont été retrouvées dans les contrôles vidéo précédents et 9 dans les autres séquences relues. Ces gestes observés ne sont pas extrapolés aux 49 minutes. Les tranches peu documentées ne signifient pas que le jeu s’est arrêté. Les totaux viennent des départs relevés, sans extrapolation. Il peut manquer des gestes quand le ballon est masqué ou hors champ. Les passes sans auteur restent au collectif. La réussite est calculée sur les issues connues et s’affiche en pourcentage à partir de dix issues par joueur.</p>
 <p><strong>Carte des passes.</strong> Choisissez une heure de jeu pour isoler une flèche. Le trait est plein pour une réussite, en tirets pour un échec et en pointillés pour une issue inconnue. Les positions sont approximatives. Le mode élargi inclut les dossards probables et les gestes à vérifier. Ils ne modifient ni les statistiques confirmées ni le taux de réussite.</p>
-<p><strong>Momentum.</strong> Une barre représente une minute, les repères verticaux séparent les tranches de cinq minutes. Le rouge montre Hégenheim et le bleu Sierentz. Le bilan juxtapose les deux périodes, sans les confondre pendant le temps additionnel. Les départs probables apparaissent uniquement dans le graphique de la première période. Le faible nombre de gestes revus après la pause ne permet pas de comparer l’intensité des deux mi-temps. Le club confirme le score et Alexis comme buteur. La vidéo situe le but dans la première minute du temps additionnel et montre le centre de Tevairoa.</p>
+<p><strong>Momentum.</strong> Une barre représente une minute, les repères verticaux séparent les tranches de cinq minutes. Le rouge montre Hégenheim et le bleu Sierentz. Le bilan juxtapose les deux périodes, sans les confondre pendant le temps additionnel. Le faible nombre de gestes revus après la pause ne permet pas de comparer l’intensité des deux mi-temps. Le club confirme le score et Alexis comme buteur. La vidéo situe le but dans la première minute du temps additionnel et montre le centre de Tevairoa.</p>
 <p><strong>Présence.</strong> Avant la pause, Hégenheim défend à gauche et Sierentz à droite. Les équipes changent de camp à la reprise. Sur les cartes individuelles, la couleur cumule les secondes observées autour de chaque point. Les pourcentages répartissent ces observations entre les deux camps. Ils ne mesurent pas le temps de jeu.</p>
 <p><strong>Présence par équipe.</strong> Choisissez Hégenheim ou Sierentz pour voir les positions du club, y compris celles sans numéro identifié. La couleur dépend du temps observé dans chaque zone. Elle ne mesure pas la possession du ballon.</p>
-<p><strong>Couverture.</strong> Avant la pause, 3 630 positions sur 29 381 ont un dossard. Après la pause, le décor fixe permet de recaler la caméra. Chaque numéro est suivi sur une courte séquence autour d’un repère identifié. La piste s’arrête en cas d’ambiguïté. Les autres restent hors des cartes individuelles. Sous dix positions, seuls les points sont affichés.</p>
+<p><strong>Couverture.</strong> Le relevé initial rattache 3 630 positions sur 29 381 à un numéro avant la pause et 260 sur 34 969 après la pause. Après la pause, le décor fixe permet de recaler la caméra. Chaque numéro est suivi sur une courte séquence autour d’un repère identifié. La piste s’arrête en cas d’ambiguïté. Les autres restent hors des cartes individuelles. Sous dix positions, seuls les points sont affichés.</p>
 <p><strong>XI dynamique.</strong> Chaque position attribuée contribue à la moyenne du joueur pendant la durée observée dans la plage sélectionnée. Les secondes à cheval sur deux plages sont réparties entre elles. Une période sans position reste vide. La carte ne reconstitue ni les déplacements hors champ ni les minutes jouées.</p>
-<p><strong>Contrôle vidéo.</strong> Le précédent contrôle de 60 positions attribuées portait sur un échantillon de dossards. Le calcul du XI utilise les 3 630 positions attribuées. Vérifier le calcul ne garantit pas la justesse de chaque identification.</p>
+<p><strong>Contrôle vidéo.</strong> Avec les estimations, le XI s’appuie sur 4 746 positions avant la pause et 1 735 après. Deux appuis ponctuels de la seconde période proviennent de la relecture des passes. Sur 198 positions dont on a caché le numéro par blocs de quatre secondes, la continuité seule a retrouvé le bon numéro dans 31 cas et n’a rien proposé pour les 167 autres positions. Ce contrôle ne mesure pas la précision des lectures automatiques ni celle du match entier.</p>
 <form method="dialog"><button>Fermer</button></form></dialog>
-<script type="module" src="./site.js?v=terrain2d"></script>
+<script type="module" src="./site.js?v=estim20a"></script>
 </body></html>
