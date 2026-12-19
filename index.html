@@ -8,14 +8,20 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="./hd.svg" type="image/svg+xml">
 <link rel="preload" href="./fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./hegdata.css?v=joueurs1">
+<link rel="preload" href="./fonts/barlow-match.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./tribunes.webp" as="image">
+<link rel="stylesheet" href="./hegdata.css?v=tribunes1">
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
 <header id="top"><div class="topinner">
 <a href="#match" class="hd-logo" aria-label="HEGDATA, accueil"><img src="./hd.svg" width="35" height="32" alt="">HEGDATA</a>
-<nav aria-label="Analyse"><a href="#match">Match</a><a href="#stats">Statistiques</a><a href="#joueurs">Joueurs</a></nav>
-<button id="about" class="hd-info" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v2"/></svg>Les données</button>
+<nav aria-label="Analyse">
+<a href="#match"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14M2 9h3v6H2m20-6h-3v6h3"/><circle cx="12" cy="12" r="3"/></svg>Match</a>
+<a href="#stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16M8 16v-6m5 6V4m5 12V8"/></svg>Statistiques</a>
+<a href="#joueurs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-15a3.4 3.4 0 0 1 0 6.5m2 3a5 5 0 0 1 4 5.5"/></svg>Joueurs</a>
+</nav>
+<button id="about" class="hd-info" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v2"/></svg>Méthode</button>
 </div></header>
 <main id="main" class="hd-main" tabindex="-1"><h1>FC Hégenheim – Sierentz</h1><p role="status">Chargement du match…</p>
 <noscript>Activez JavaScript pour consulter les cartes du match.</noscript></main>
@@ -25,5 +31,5 @@
 <p>Chaque carte utilise uniquement les positions attribuées au dossard choisi. Les points indiquent les lieux observés, regroupés par zone de 1 % des dimensions du terrain. Les couleurs additionnent les durées voisines sur une échelle commune de 0 à 10 secondes. Sous 10 relevés, seuls les points sont affichés.</p>
 <p>La durée observée ne mesure pas le temps de jeu. Un tiret indique une valeur non documentée. Le taux de réussite exclut les passes dont l’issue est inconnue. Les joueurs sans dossard identifié restent uniquement dans les totaux de l’équipe.</p>
 <form method="dialog"><button>Fermer</button></form></dialog>
-<script type="module" src="./site.js?v=joueurs1"></script>
+<script type="module" src="./site.js?v=tribunes1"></script>
 </body></html>

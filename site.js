@@ -1,7 +1,11 @@
-import {fixtureHero,summary,attachReport} from './matchday.js?v=joueurs1'
+import {fixtureHero,summary,attachReport} from './matchday.js?v=tribunes1'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
+document.querySelector('.skip').onclick=event=>{
+ event.preventDefault()
+ root.focus()
+}
 const filters={}
 let data
 function render(){
@@ -23,7 +27,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=joueurs1')
+   const r=await fetch('./match.json?v=tribunes1')
    if(!r.ok)throw Error('match')
    data=await r.json()
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')

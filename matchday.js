@@ -2,64 +2,62 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const fr = n => n == null ? '—' : n.toLocaleString('fr-FR',{maximumFractionDigits:1})
 const clubColor = i => i ? 'sie' : 'heg'
+// Le club visiteur reste identifié par ses numéros, même dans le sélecteur commun.
+const givenName=(data,side,n)=>side===0?esc(data.firstNames?.[0]?.[n]):''
+const playerLabel=(data,side,n)=>[givenName(data,side,n),'N° '+n].filter(Boolean).join(' · ')
 const minutes = sec => Math.floor(Math.round(sec)/60)+' min '+String(Math.round(sec)%60).padStart(2,'0')+' s'
 export function logo(href) {
  return `<a class="hd-logo" aria-label="HEGDATA, accueil" href="${href}"><img width="35" height="32" src="./hd.svg" alt="">HEGDATA</a>`
 }
 function shirt(i){
- const kit=clubColor(i)
- return `<svg class="hd-shirt ${kit}" width="80" height="82" aria-hidden="true" viewBox="0 0 106 108">
- <path fill="currentColor" d="M36 5q17 8 34 0l19 8q5 3 7 9l9 23-19 8-5-11v59q-28 4-56 0V42l-5 11-19-8 9-23q2-6 7-9z"/>
- <path fill="#fff" opacity=".12" d="M36 5 17 13q-5 3-7 9L1 45l8 3 9-26 20-12zM42 20l5 3-3 72-9-3z"/>
- <path fill="#000" opacity=".14" d="m25 42-3-18 10 15-2 43 7 19H25zM81 42l2-20-10 15 1 43-6 14 4 8 9-1zM25 97q33 3 56 0v4q-28 4-56 0zM36 5q17 8 34 0l-6 9H42z"/>
- <path stroke="#fff" stroke-width="4" fill="none" d="M35 6q18 26 36 0M3 42l18 7m64 0 18-7"/>
- <path d="M40 8q13 4 26 0-13 18-26 0" fill="#101620" opacity=".55"/>
- <path d="M61 29h10v7l-5 4-5-4Z" fill="#fff"/><path d="M64 31v5m4-5v5m-4-3h4" stroke="currentColor" stroke-width="1.5"/>
- </svg>`
+ return `<span aria-hidden="true" class="hd-shirt ${clubColor(i)}"></span>`
 }
+const trophy='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5c0 4-2.6 7-6 7s-6-3-6-7zM6 5H2v1c0 4 2 6 6 6m10-7h4v1c0 4-2 6-6 6m-4 3v3m-4 3h8m-7 0 1-3h4l1 3"/></svg>'
 export function fixtureHero(data,href=''){
  const date=new Date(data.date+'T12:00:00')
  const dateText=Number.isFinite(date.getTime())?date.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'Date à confirmer'
  const team=i=>`<div class="hd-team">${shirt(i)}<strong>${esc(data.teams[i].name)}</strong></div>`
  const score=data.teams.every(t=>Number.isInteger(t.score))?data.teams.map(t=>t.score).join(' – '):''
- return `<section class="hd-hero hd-box" aria-label="Fiche du match">
- <div class="hd-competition"><span>${esc(data.competition?.split(' · ')[0]||'Compétition à confirmer')}</span><span>${dateText}</span></div>
+ return `<section class="hd-hero" aria-label="Fiche du match">
+ <div class="hd-competition"><span>${trophy}${esc(data.competition?.split(' · ')[0]||'Compétition à confirmer')}</span><span>${dateText}</span></div>
  <div class="hd-face">${team(0)}<div class="hd-center"><strong>${score||'1re mi-temps'}</strong>
  <span>${score?'1re mi-temps · ':''}${minutes(data.duration)}</span>${score?'':'<small>Score à confirmer</small>'}</div>${team(1)}</div>
  ${href?`<a class="fixture hd-access" href="${esc(href)}">Ouvrir la fiche du match</a>`:''}</section>`
 }
 function sideLabels(d){
- return `<div class="hd-labels">${d.teams.map((t,i)=>`<span><i class="${clubColor(i)}"></i>${esc(t.name)}</span>`).join('')}</div>`
+ return `<div class="hd-labels">${d.teams.map((t,i)=>`<span>${shirt(i)}${esc(t.name)}</span>`).join('')}</div>`
 }
 const metrics=[['passes','Passes comptées'],['completed','Passes réussies'],['failed','Passes manquées'],['unknown','Passes sans issue connue'],['shots','Tirs relevés'],['onTarget','Tirs cadrés']]
 function comparison(d,idx,full){
  const rows=metrics.filter(([k])=>full||k!=='unknown'||d.periods[idx].sides.some(s=>s.unknown>0)).map(([key,title])=>{
    const [a,b]=d.periods[idx].sides.map(s=>s[key])
    const measurable=a!=null&&b!=null&&a+b>0
-   const bars=measurable?`<div class="hd-track" aria-hidden="true"><i class="heg" style="flex:${a}"></i><i class="sie" style="flex:${b}"></i></div>`:''
+   const bars=measurable?`<div class="hd-track" aria-hidden="true">${[a,b].map((n,i)=>`<i class="${clubColor(i)}" style="--share:${100*n/Math.max(a,b)}%"></i>`).join('')}</div>`:''
    return `<div class="hd-stat"><div><b>${fr(a)}</b><span>${title}</span><b>${fr(b)}</b></div>${bars}</div>`
  }).join('')
- return `<section class="hd-box hd-compare"><h2>${idx?esc(d.periods[idx].label):'Statistiques du match'}</h2>${sideLabels(d)}${rows}
+ return `<section class="hd-box hd-compare"><h2>Statistiques du match${idx?` <small>${esc(d.periods[idx].label)}</small>`:''}</h2>${sideLabels(d)}${rows}
  <p class="hd-note">Relevé partiel. Un tiret indique une donnée manquante.</p></section>`
 }
 function picker(d,idx,which,r){
- return `<label class="hd-pick"><span class="hd-reader">Joueur sur le terrain</span><select data-pick aria-label="Joueur sur le terrain">
- ${d.individual[idx].map((team,i)=>`<optgroup label="${esc(d.teams[i].name)}">${team.map(p=>`<option value="${i}-${p.number}" ${i===which&&p.number===r.number?'selected':''}>${esc(d.teams[i].name.replace(/^FC /,''))} · n° ${p.number}</option>`).join('')}</optgroup>`).join('')}</select>
+ return `<label class="hd-pick"><span class="hd-reader">Joueur sur le terrain</span>${shirt(which)}<select data-pick aria-label="Joueur sur le terrain">
+ ${d.individual[idx].map((team,i)=>`<optgroup label="${esc(d.teams[i].name)}">${team.map(p=>`<option value="${i}-${p.number}" ${i===which&&p.number===r.number?'selected':''}>${givenName(d,i,p.number)||esc(d.teams[i].name.replace(/^FC /,''))} · n° ${p.number}</option>`).join('')}</optgroup>`).join('')}</select>
  <svg viewBox="0 0 16 16" aria-hidden="true" width="16" height="16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></label>`
 }
 function pitch(d,idx,which,r,href){
- const name=esc(d.teams[which].name)
+ const name=[givenName(d,which,r.number),esc(d.teams[which].name)].filter(Boolean).join(', ')
  const interval=d.periods[idx]
  const pct=100*(r.seconds||0)/(interval.to-interval.from)
  const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} ${Math.round(r.seconds)===1?'observée':'observées'} (${fr(pct)} % de la période)`:'Aucun relevé individuel sur cette période.'
  const legend=r.count>=10?'<span>0 s <i></i> 10 s et +</span>':'<span>Points relevés</span>'
- return `<section class="hd-box hd-pitch"><div class="hd-pitch-title"><h2>Présence individuelle</h2>${picker(d,idx,which,r)}</div>
+ const step=(dir,text)=>`<button data-step="${dir}" type="button" aria-label="${text}" title="${text}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${dir===1?'M6 3l5 5-5 5':'M10 3L5 8l5 5'}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
+ return `<section class="hd-box hd-pitch"><div class="hd-pitch-title"><h2>Présence individuelle</h2>
+ <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div></div>
  <div class="hd-field" role="img" aria-label="${name}, numéro ${r.number}. ${note} Hégenheim défend à gauche.">
  <canvas width="880" height="560" aria-hidden="true"></canvas>
  <svg viewBox="0 0 110 70" fill="none" stroke="white" stroke-width=".27" aria-hidden="true">
  <rect x="2.5" y="1.5" width="105" height="67"/><path d="M55 1.5v67M2.5 15h16.5v40H2.5M2.5 26H8v18H2.5M2.5 31.3H.8v7.4h1.7M19 27.69a9.15 9.15 0 0 1 0 14.62M107.5 15H91v40h16.5M107.5 26H102v18h5.5M107.5 31.3h1.7v7.4h-1.7M91 27.69a9.15 9.15 0 0 0 0 14.62"/>
  <circle cx="55" cy="35" r="9.15"/><g fill="white"><circle cx="55" cy="35" r=".32"/><circle cx="13.5" cy="35" r=".35"/><circle cx="96.5" cy="35" r=".35"/></g></svg>
- ${r.count?'':`<strong>Aucune position attribuée au n° ${r.number}</strong>`}</div>
+ ${r.count?'':`<strong>Aucune position attribuée à ce joueur</strong>`}</div>
  <div class="hd-key"><span>${which?'← Sierentz attaque':'Hégenheim attaque →'}</span>${r.count?legend:''}</div>
  <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}</p>${href?`<a href="${esc(href)}">Fiche du n° ${r.number}</a>`:''}</div></section>`
 }
@@ -77,7 +75,7 @@ function metric(r,k,detail=false){
  return r[k]==null?'—':fr(r[k])+(k==='accuracy'?' %':'')
 }
 function individualStats(d,which,r){
- return `<section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${esc(d.teams[which].name)} · n° ${r.number}</h2>
+ return `<section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'N° '+r.number} · ${esc(d.teams[which].name)}</h2>
  <dl>${fields.map(([key,,label])=>`<div><dt>${label}</dt><dd>${metric(r,key,true)}</dd></div>`).join('')}</dl>
  <p class="hd-note">${r.estimate?.indirect?'* Estimation indirecte fondée sur les réceptions et la part moyenne de passes non attribuées. ':''}Un tiret indique une valeur non documentée. Le taux de réussite porte sur les passes dont l’issue est connue.</p></section>`
 }
@@ -91,9 +89,9 @@ function connections(d,idx,which,r){
    items.get(other)[a===r.number?0:1]+=n
  }
  const sorted=[...items].sort((a,b)=>b[1][0]+b[1][1]-a[1][0]-a[1][1]||a[0]-b[0])
- return `<section class="hd-box hd-connections"><h2>Passes réussies avec le n° ${r.number}</h2>
+ return `<section class="hd-box hd-connections"><h2>Passes réussies avec ${givenName(d,which,r.number)||'le n° '+r.number}</h2>
  ${sorted.length?`<table><thead><tr><th>Partenaire</th><th>Envoyées</th><th>Reçues</th></tr></thead><tbody>
- ${sorted.map(([other,[sent,got]])=>`<tr><th scope="row"><a href="#joueur/${which}/${other}">N° ${other}</a></th><td>${sent||'—'}</td><td>${got||'—'}</td></tr>`).join('')}</tbody></table>
+ ${sorted.map(([other,[sent,got]])=>`<tr><th scope="row"><a href="#joueur/${which}/${other}">${playerLabel(d,which,other)}</a></th><td>${sent||'—'}</td><td>${got||'—'}</td></tr>`).join('')}</tbody></table>
  <p class="hd-note">Seules les passes dont les deux dossards sont identifiés figurent ici.</p>`:'<p class="hd-note">Aucun échange avec deux dossards identifiés sur cette période.</p>'}
  </section>`
 }
@@ -104,9 +102,9 @@ function squad(d,idx,which,group){
  <div class="hd-squad-title"><div class="hd-switch" role="group" aria-label="Équipe">${d.teams.map((t,i)=>`<button class="${clubColor(i)}" data-side="${i}" aria-pressed="${i===which}">${esc(t.name)}</button>`).join('')}</div>
  <p>${total.passes?`${attributed} passes attribuées sur ${total.passes} comptées`:'Aucune passe documentée'}</p></div>
  <div class="hd-groups" role="group" aria-label="Statistiques affichées">${[['volume','Passes'],['accuracy','Précision'],['links','Échanges'],['shots','Tirs'],['tracking','Suivi']].map(([k,label])=>`<button data-group-key="${k}" aria-pressed="${group===k}">${label}</button>`).join('')}</div>
- <table><caption class="hd-reader">Statistiques individuelles de ${esc(d.teams[which].name)}</caption><thead><tr><th scope="col">Dossard</th>${fields.map(([k,label,desc])=>`<th class="k-${k}" scope="col" title="${desc}">${label}</th>`).join('')}</tr></thead>
- <tbody>${team.map(r=>`<tr><th scope="row"><a href="#joueur/${which}/${r.number}" aria-label="Fiche du numéro ${r.number}"><span class="hd-number ${clubColor(which)}">${r.number}</span><span>N° ${r.number}</span></a></th>${fields.map(([k])=>`<td class="k-${k}">${metric(r,k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
- <p class="hd-note">Sélectionnez un dossard pour consulter sa fiche. Un tiret indique une donnée manquante.${team.some(p=>p.estimate?.indirect)?' * Estimation indirecte, sans passe attribuée au départ.':''}</p>
+ <table><caption class="hd-reader">Statistiques individuelles de ${esc(d.teams[which].name)}</caption><thead><tr><th scope="col">Joueur</th>${fields.map(([k,label,desc])=>`<th class="k-${k}" scope="col" title="${desc}">${label}</th>`).join('')}</tr></thead>
+ <tbody>${team.map(r=>`<tr><th scope="row"><a href="#joueur/${which}/${r.number}" aria-label="Fiche · ${playerLabel(d,which,r.number)}"><span class="hd-number ${clubColor(which)}">${r.number}</span><span>${givenName(d,which,r.number)||'N° '+r.number}</span></a></th>${fields.map(([k])=>`<td class="k-${k}">${metric(r,k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+ <p class="hd-note">Sélectionnez un joueur pour consulter sa fiche. Un tiret indique une donnée manquante.${team.some(p=>p.estimate?.indirect)?' * Estimation indirecte, sans passe attribuée au départ.':''}</p>
  </section>`
 }
 function intervals(d,idx){
@@ -129,7 +127,7 @@ export function attachReport(host,data,page='match',state={}){
    const p=data.periods[idx],team=data.individual[idx][which]
    const r=team.find(v=>v.number===number)||team.find(v=>v.count)||team[0]
    const url=state.profileUrl?state.profileUrl(which,r.number,idx):`#joueur/${which}/${r.number}`
-   const heading={match:'Analyse du match',stats:'Comparatif des équipes',joueurs:'Statistiques par joueur',joueur:'Fiche du joueur'}[page]
+   const heading={match:'Vue d’ensemble',stats:'Comparatif des équipes',joueurs:'Statistiques par joueur',joueur:'Fiche du joueur'}[page]
    let content
    if(page==='stats')content=comparison(data,idx,true)+'<div class="hd-stack">'+intervals(data,idx)+(idx===0?projection(data):'')+'</div>'
    else if(page==='joueurs')content=squad(data,idx,which,group)
@@ -150,6 +148,16 @@ export function attachReport(host,data,page='match',state={}){
    host.querySelector('[data-pick]').focus({preventScroll:true})
  }
  host.onclick=e=>{
+   const step=e.target.closest('button[data-step]')
+   if(step){
+     const select=host.querySelector('[data-pick]')
+     const roster=[...select.selectedOptions[0].parentElement.children]
+     const target=(roster.indexOf(select.selectedOptions[0])+Number(step.dataset.step)+roster.length)%roster.length
+     select.value=roster[target].value
+     select.dispatchEvent(new Event('change',{bubbles:true}))
+     host.querySelector('[data-step="'+step.dataset.step+'"]').focus({preventScroll:true})
+     return
+   }
    const b=e.target.closest('button[data-side],button[data-period],button[data-group-key]')
    if(!b)return
    if(b.hasAttribute('data-side'))which=Number(b.dataset.side)
@@ -175,10 +183,11 @@ function paint(canvas,r){
     for(let i=Math.max(10,Math.floor(u-24));i<Math.min(430,u+25);i++)
       field[j*W+i]+=t*Math.exp(-((i-u)**2+(j-v)**2)/128)
  }
- const ramp=[[13,91,67],[15,153,95],[60,203,111],[158,219,77],[251,218,74],[255,144,36],[234,48,29]]
+ const ramp=[[15,100,72],[15,153,95],[60,203,111],[158,219,77],[251,218,74],[255,144,36],[234,48,29]]
  for(let n=0;n<field.length;n++){
    const level=Math.min(5.999,.6*field[n]),i=Math.floor(level)
-   for(let k=0;k<3;k++)image.data[4*n+k]=ramp[i][k]+(level-i)*(ramp[i+1][k]-ramp[i][k])
+   const stripe=Math.floor(((n%W)-10)/35)%2===0 ? 1 : .92
+   for(let k=0;k<3;k++)image.data[4*n+k]=(ramp[i][k]+(level-i)*(ramp[i+1][k]-ramp[i][k]))*(level<1?stripe+(1-stripe)*level:1)
    image.data[4*n+3]=255
  }
  c.putImageData(image,0,0)
