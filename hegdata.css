@@ -610,3 +610,98 @@ body{container-type:inline-size}
  .hd-corridor b{font-size:12px}
 }
 
+
+
+/* XI. Les points blancs restent ancrés à la moyenne, même quand les pastilles se rapprochent. */
+.xi-head p{margin:2px 0 0;color:var(--muted);font-size:13px;font-weight:510}
+.hd-columns.xi-body{grid-template-columns:minmax(0,1.9fr) minmax(335px,1fr);--kit:#cf1533;--wash:#fff2f4}
+.xi-body[data-xi-team="1"]{--kit:#1b2233;--wash:#edf1f8}
+.xi-clubs,.xi-clubs button,.xi-top,.xi-sense,.xi-focus,.xi-time>div,.xi-toggle{display:flex;align-items:center}
+.xi-top,.xi-time>div,.xi-toggle{justify-content:space-between}
+.xi-top{gap:8px;margin-bottom:15px}
+.xi-clubs{gap:8px}
+.xi-clubs button{color:var(--muted);font-size:14px;font-weight:640;gap:7px;min-height:42px;padding:0 12px;border:1px solid transparent;border-radius:8px}
+.xi-clubs button[aria-pressed=true]{background:var(--wash);color:var(--kit);border-color:color-mix(in srgb,var(--kit) 18%,white)}
+.xi-clubs button[aria-pressed=false]:hover,.xi-list li:hover,.xi-toggle:hover{background:#f5f6f9}
+.xi-clubs img{object-fit:contain}
+.xi-sense{gap:7px;color:var(--muted);font-weight:550;font-size:12px}
+.xi-sense b{font-size:23px;line-height:1;font-weight:450}
+.xi-pitch{position:relative;isolation:isolate;width:100%;aspect-ratio:1090/720;overflow:hidden;border-radius:9px;user-select:none;background:linear-gradient(105deg,#0d674e,#117556 45%,#096548)}
+.xi-pitch svg{position:absolute;inset:0;width:100%;height:100%;color:#e5fff2a1;pointer-events:none}
+.xi-pitch p{position:absolute;inset:42% 0 auto;text-align:center;color:#fff;background:#073f2fcc;margin:0;padding:12px 0}
+.xi-small,.xi-pitch .xi-badge{border-radius:50%;background:var(--kit);color:white;display:inline-grid;place-items:center;line-height:1;font-variant-numeric:tabular-nums;font-weight:750;letter-spacing:-.03em}
+.xi-pitch .xi-badge{position:absolute;width:var(--size);height:var(--size);font-size:calc(var(--size) * .425);transform:translate(-50%,-50%);border:2px solid #fff;box-shadow:0 2px 4px #0025195c;transition:box-shadow .12s}
+.xi-badge:is(:focus-visible,[aria-pressed=true]){z-index:2;outline:3px solid #ffe57d;outline-offset:1px}
+.xi-badge:hover{box-shadow:0 0 0 4px #ffffff57}
+.xi-focus{min-height:68px;gap:10px;border-bottom:1px solid var(--line);font-size:14px}
+.xi-focus span{display:grid;gap:1px}
+.xi-focus small{color:var(--muted);font-size:12px}
+.xi-focus a{margin-left:auto;color:var(--accent);font-weight:650;font-size:13px;text-align:right}
+.xi-time{padding-top:16px}
+.xi-time>div{font-size:13px}
+.xi-time strong{font-weight:650}
+.xi-time span{font-weight:570;color:var(--muted)}
+.xi-slots{gap:4px;margin-top:8px}
+.xi-slots button{flex:1;min-width:0;background:#f2f4f7;color:#464d5b;border-radius:5px;min-height:38px;font-weight:580}
+.xi-slots button:hover{background:#e2e6ee}
+.xi-slots button[aria-pressed=true]{color:white;background:var(--kit)}
+.xi-list h3{margin:1px 0 17px;font-size:19px;letter-spacing:-.035em;font-weight:720}
+.xi-list ul{list-style:none;padding:0;margin:0}
+.xi-list li,.xi-list li button,.xi-key{display:grid;align-items:center}
+.xi-list li{grid-template-columns:1fr 30px;border-top:1px solid #edf0f4;margin:0 -6px;border-radius:4px}
+.xi-list li:has([aria-pressed=true]){background:var(--wash)}
+.xi-list li button,.xi-key{grid-template-columns:28px 1fr 52px 73px;gap:7px;padding-left:6px;min-height:45px;text-align:right;color:var(--ink);font-size:13px}
+.xi-list li strong,.xi-key span:first-child{text-align:left;font-weight:625}
+.xi-key{font-size:11px;color:var(--muted);padding:0 24px 9px 0;min-height:0;line-height:1.16}
+.xi-key span:first-child{grid-column:span 2}
+.xi-small{width:26px;height:26px;font-size:12px;flex-shrink:0}
+.xi-list li a{display:grid;place-items:center;min-height:43px;color:var(--muted)}
+.xi-list li a:hover,.xi-list li:has([aria-pressed=true]) strong{color:var(--accent)}
+.xi-toggle{width:100%;font-size:13px;font-weight:640;border-top:1px solid var(--line);padding:13px 0 0}
+.xi-toggle b{font-size:19px;font-weight:450}
+.xi-body .hd-note,.hd-note.xi-method{line-height:1.55;font-size:12px;margin:12px 0 0;color:var(--muted)}
+@media(max-width:1050px){
+ #top nav:has([href="#xi"]){gap:16px}
+ .hd-columns.xi-body{grid-template-columns:minmax(0,1.7fr) minmax(312px,1fr);gap:14px}
+ .xi-list li button,.xi-key{grid-template-columns:26px 1fr 47px 59px;gap:5px}
+ .xi-clubs button{padding-inline:7px}
+}
+@media(max-width:910px){
+ .xi-long{display:none}
+ .hd-columns.xi-body{grid-template-columns:1fr}
+ .xi-list li button,.xi-key{grid-template-columns:28px 1fr 18% 23%;gap:7px}
+}
+@media(max-width:720px){
+ #top nav:has([href="#xi"]){gap:0}
+ #top nav:has([href="#xi"]) a{flex:auto}
+ #top nav:has([href="#xi"]) a[href="#xi"]{min-width:43px}
+ .xi-head p{font-size:12px}
+ .xi-head{align-items:flex-start;flex-direction:column}
+ .xi-clubs button{font-size:13px;padding:0 7px;gap:5px}
+ .xi-clubs{gap:2px}
+ .xi-sense{font-size:11px;gap:3px}
+ .xi-slots{gap:3px}
+ .xi-slots button{font-size:12px}
+}
+@media(max-width:540px){
+ .hd-columns.xi-body>.xi-map{padding:10px}
+ .xi-pitch{aspect-ratio:720/1090}
+ .xi-sense b{transform:rotate(-90deg)}
+ .xi-top{margin-bottom:9px}
+ .xi-focus{padding:8px 3px;min-height:60px;gap:6px}
+ .xi-focus a{font-size:12px;white-space:nowrap}
+ .xi-focus small{font-size:11.5px}
+ .xi-time{padding:12px 2px 1px}
+ .xi-time>div{font-size:12px}
+ .xi-list li button,.xi-key{grid-template-columns:26px 1fr 46px 62px;gap:5px}
+ .xi-key{font-size:11px}
+}
+@media(max-width:380px){
+ .xi-top{gap:2px}.xi-clubs img{width:19px;height:19px}
+ .xi-clubs button{padding-inline:4px;font-size:12px}
+ .xi-list li button{font-size:12px}
+ .xi-slots{gap:2px}
+ .xi-slots button{font-size:11px}
+ .xi-focus small{font-size:11px}
+ .xi-focus a{font-size:11px}
+}

@@ -1,0 +1,163 @@
+// Coordonnées continues sur le terrain fixe. Ne jamais arrondir en zones avant la moyenne.
+export function lineupData(m) {
+ if(!m.firstHalfOnly || !m.clubReview || !(m.duration>2700 && m.duration<3000)) throw Error('Période inattendue')
+ const end=Math.round(m.duration*1e6)
+ const ranges=[[0,end],[0,900e6],[900e6,1800e6],[1800e6,end],
+   ...Array.from({length:10},(_,i)=>[i*300e6,Math.min(end,(i+1)*300e6)])]
+ const roster=['A','B'].map(team=>m.players.filter(p=>p.team===team).sort((a,b)=>a.number-b.number))
+ const byId=new Map(m.players.map(p=>[p.id,{...p,obs:[]}]))
+ if(byId.size!==m.players.length)throw Error('Dossard en double')
+ for(const [t,team,id,x,y,duration] of m.positions){
+   if(id==null) continue
+   const player=byId.get(id)
+   if(!player||player.team!==team||![t,x,y,duration].every(Number.isFinite)||x<0||y<0||x>100||y>100||t<0||t>=m.duration||duration<=0)
+     throw Error('Position individuelle à vérifier')
+   player.obs.push([Math.round(t*1e6),Math.min(end,Math.round((t+duration)*1e6)),x,y])
+ }
+ for(const {obs} of byId.values()){
+   obs.sort(([a],[b])=>a-b)
+   for(let i=1;i<obs.length;i++){
+     if(obs[i-1][0]===obs[i][0]) throw Error('Deux positions simultanées pour le même joueur')
+     obs[i-1][1]=Math.min(obs[i-1][1],obs[i][0])
+   }
+ }
+ // Calcul exact aux frontières. La même microseconde ne compte jamais deux fois.
+ return ranges.map(([a,b])=>roster.map(team=>team.map(p=>{
+   let x=0,y=0,us=0,n=0
+   for(const [lo,hi,u,v] of byId.get(p.id).obs){
+     const dt=Math.min(hi,b)-Math.max(lo,a)
+     if(dt<=0)continue
+     x+=u*dt;y+=v*dt;us+=dt;n++
+   }
+   const role=p.position==='Titulaire'?1:p.position==='Remplaçant'?2:0
+   return [p.number,role,n,us,us?Number((x/us).toFixed(6)):null,us?Number((y/us).toFixed(6)):null]
+ })))
+}
+
+// Un repère en mètres sert seulement au dessin des lignes réglementaires.
+const xiGrass=`<defs><pattern id="xi-mow" x="20" width="175" height="720" patternUnits="userSpaceOnUse"><rect width="87.5" height="720" fill="#fff" opacity=".042"/></pattern></defs>
+ <rect width="1090" height="720" fill="url(#xi-mow)"/>
+ <g stroke="currentColor" stroke-width="2.4" fill="none">
+ <path d="M20 20H1070V700H20Z M545 20V700"/><circle cx="545" cy="360" r="91.5"/><circle cx="545" cy="360" r="3.1" fill="currentColor"/>
+ ${['','translate(1090 0) scale(-1 1)'].map(t=>`<g transform="${t}"><path d="M20 158.4H185V561.6H20 M20 268.4H75V451.6H20 M20 323.4H5V396.6H20 M185 286.9A91.5 91.5 0 0 1 185 433.1 M30 20A10 10 0 0 1 20 30 M20 690A10 10 0 0 1 30 700"/><circle cx="130" cy="360" r="3.1" fill="currentColor"/></g>`).join('')}</g>`
+const xiClock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+const xiTime=us=>{
+ const s=Math.round(us/1e6)
+ return s>=60?Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s':s?s+' s':'moins de 1 s'
+}
+const xiSpan=i=>i===0?'1re mi-temps':i===1?'0–15 min':i===2?'15–30 min':i===3?'30 min à la pause':
+  (i-4)*5+' – '+(i===13?'48:21':(i-3)*5+' min')
+const xiEscape=s=>String(s??'').replace(/[<>&"']/g,t=>'&#'+t.charCodeAt(0)+';')
+
+// Seules les pastilles de dossard peuvent être décalées. Le point d'attache reste à sa vraie coordonnée.
+function placeNumbers(pitch,rows,label,pick) {
+ const W=pitch.clientWidth,H=pitch.clientHeight
+ if(!W||!H)return
+ const vertical=H>W
+ const radius=W<380?14:W<600?16:18
+ const spots=rows.filter(r=>r[2]).map(([n,,,us,x,y])=>{
+   const u=(20+10.5*x)/1090,v=(20+6.8*y)/720
+   return {n,x:(vertical?v:u)*W,y:(vertical?1-u:v)*H,us}
+ })
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+ const badges=[]
+ for(const pt of spots) {
+   let best
+   for(let d=0;d<=radius*8;d+=radius/2){
+     if(d>0&&d<radius*1.5)continue
+     for(let k=0;k<(d?36:1);k++){
+       const angle=Math.PI*k/18
+       const q={x:pt.x+d*Math.cos(angle),y:pt.y+d*Math.sin(angle)}
+       if(Math.min(q.x,W-q.x,q.y,H-q.y)<radius+2||badges.some(j=>dist(j,q)<radius*2+4))continue
+       if(spots.some(other=>other!==pt&&dist(other,q)<radius+5))continue
+       // Le numéro sort du côté le moins encombré du regroupement.
+       const cost=d+spots.reduce((sum,z)=>sum+(z===pt?0:Math.max(0,3*radius-dist(q,z))*.33),0)
+       if(!best||cost<best.cost)best={...q,cost}
+     }
+     if(best&&best.cost<d+radius/2)break
+   }
+   badges.push({...(best??pt),pt})
+ }
+ const tracers=badges.filter(b=>dist(b,b.pt)>1).map(({x,y,pt})=>`<path d="M${pt.x} ${pt.y}L${x} ${y}" stroke="#fff" stroke-width="1.5"/><circle cx="${pt.x}" cy="${pt.y}" r="${pt.n===pick?5:3.8}" fill="${pt.n===pick?'#ffe57d':'#fff'}" stroke="#154937" stroke-width="1.5"/>`).join('')
+ const ground=vertical?'0 0 720 1090':'0 0 1090 720'
+ const transform=vertical?'translate(0 1090) rotate(-90)':''
+ const focused=pitch.contains(document.activeElement)?document.activeElement.dataset.xiNumber:null
+ pitch.innerHTML=`<svg viewBox="${ground}" preserveAspectRatio="none" aria-hidden="true"><g transform="${transform}">${xiGrass}</g></svg>
+ <svg aria-hidden="true">${tracers}</svg>
+ ${badges.map(({x,y,pt})=>`<button type="button" class="xi-badge" data-xi-number="${pt.n}" aria-label="${label(pt.n)}, temps observé ${xiTime(pt.us)}" title="${label(pt.n)}" aria-pressed="${pick===pt.n}" style="left:${x}px;top:${y}px;--size:${radius*2}px">${pt.n}</button>`).join('')}
+ ${spots.length?'':'<p>Aucun joueur identifié dans cet intervalle</p>'}`
+ if(focused)pitch.querySelector('[data-xi-number="'+focused+'"]')?.focus({preventScroll:true})
+}
+export function attachLineup(host,d,{side=0,index=0,number=0,link,route}={}) {
+ let team=+side===1?1:0,idx=Number.isInteger(+index)&&d.lineup[+index]?+index:0,pick=+number,bench=false
+ const name=n=>xiEscape(d.firstNames[team]?.[n]||'')
+ const label=n=>[name(n),'N° '+n].filter(Boolean).join(' · ')
+ const url=n=>link?link(team,n,idx):'#joueur/'+team+'/'+n
+ const observed=r=>xiClock(Math.round(r[3]/1e6))
+ const badge=r=>`<b class="xi-small">${r[0]}</b>`
+ const club=i=>i?'Sierentz':'Hégenheim'
+ const title=r=>name(r[0])||'N° '+r[0]
+ let watcher
+ function draw(focus) {
+   watcher?.disconnect()
+   const rows=d.lineup[idx][team]
+   const starters=rows.filter(r=>r[1]!==2),subs=rows.filter(r=>r[1]===2)
+   const visible=rows.filter(r=>r[2]>0&&(r[1]!==2||bench))
+   const selected=visible.find(r=>r[0]===pick)
+   if(!selected)pick=0
+   function row(r){
+     const n=r[0]
+     const attrs=r[2]?`data-xi-number="${n}" aria-pressed="${n===pick}"`:'disabled'
+     return `<li><button type="button" ${attrs}>${badge(r)}<strong>${title(r)}</strong><span>${r[2]||'—'}</span><span>${r[2]?observed(r):'—'}</span></button><a aria-label="Fiche · ${label(n)}" href="${url(n)}"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></a></li>`
+   }
+   const fine=idx>=4
+   const total=visible.reduce((sum,r)=>sum+r[2],0)
+   const cta=selected?`${badge(selected)}<span><b>${title(selected)}</b><small>${selected[2]} relevé${selected[2]>1?'s':''} · ${xiTime(selected[3])}</small></span><a href="${url(pick)}">Fiche du joueur →</a>`:
+     `<span><b>${visible.length} joueur${visible.length===1?'':'s'} placé${visible.length===1?'':'s'} · ${total.toLocaleString('fr-FR')} relevé${total===1?'':'s'}</b><small>Choisissez un numéro pour voir le détail.</small></span>`
+   host.innerHTML=`<div class="hd-filters xi-head"><div><h2>XI dynamique</h2><p>Positions moyennes · Première mi-temps</p></div>
+     <div role="group" aria-label="Intervalle de jeu" class="hd-periods">${['Mi-temps','0–15 min','15–30 min','30 à mi-temps'].map((t,i)=>`<button type="button" data-xi-period="${i}" aria-pressed="${i===idx}">${t}</button>`).join('')}</div></div>
+   <div class="hd-columns xi-body" data-xi-team="${team}">
+    <section class="hd-box xi-map" aria-label="Positions moyennes">
+    <div class="xi-top"><div role="group" aria-label="Équipe" class="xi-clubs">${[0,1].map(i=>`<button type="button" data-xi-side="${i}" aria-pressed="${team===i}"><img width="24" height="24" src="${i?'./fcsk.png':'./fch.png'}" alt="">${club(i)}</button>`).join('')}</div>
+    <span class="xi-sense">Attaque <b aria-hidden="true">${team?'←':'→'}</b><span class="hd-reader">${team?'de Sierentz':'d’Hégenheim'}</span></span></div>
+    <div class="xi-pitch" role="group" aria-label="${club(team)} · ${xiSpan(idx)}"></div>
+    <div class="xi-focus" aria-live="polite">${cta}</div>
+    <div class="xi-time"><div><strong>Par 5 minutes</strong><span aria-live="polite">${xiSpan(idx)}</span></div>
+    <div class="xi-slots" role="group" aria-label="Choisir cinq minutes">${Array.from({length:10},(_,i)=>`<button data-xi-period="${4+i}" type="button" title="${xiSpan(i+4)}" aria-label="${xiSpan(i+4)}" aria-pressed="${fine&&idx===i+4}">${i*5}′</button>`).join('')}</div></div>
+    </section>
+    <section class="hd-box xi-list"><h3>${team?'Dossards identifiés':'Onze de départ'}</h3>
+    <div class="xi-key"><span>Joueur</span><span>Relevés</span><span>Temps observé</span></div>
+    <ul>${starters.map(row).join('')}</ul>
+    ${subs.length?`<button class="xi-toggle" type="button" data-xi-bench aria-expanded="${bench}"><span>Remplaçants (${subs.length})</span><b aria-hidden="true">${bench?'−':'+'}</b></button>${bench?`<ul>${subs.map(row).join('')}</ul><p class="hd-note">Sans position attribuée avant la pause. L’heure des changements reste incertaine.</p>`:''}`:
+    '<p class="hd-note">Neuf dossards identifiés avant la pause. La composition de départ reste à confirmer.</p>'}
+    </section></div>
+    <p class="hd-note xi-method">Moyenne pondérée par le temps observé. Quand les numéros sont décalés, les points indiquent les moyennes exactes. Seuls les joueurs identifiés avant la pause sont placés. Une courte observation peut donner une image trompeuse du placement habituel.</p>`
+   const field=host.querySelector('.xi-pitch')
+   const plot=()=>placeNumbers(field,visible,label,pick)
+   plot()
+   let w=field.clientWidth,h=field.clientHeight
+   watcher=new ResizeObserver(()=>{
+     if(!field.isConnected)return watcher.disconnect()
+     if(w!==field.clientWidth||h!==field.clientHeight){w=field.clientWidth;h=field.clientHeight;plot()}
+   })
+   watcher.observe(field)
+   if(focus)host.querySelector(focus)?.focus({preventScroll:true})
+ }
+ host.onclick=e=>{
+   const b=e.target.closest('button')
+   if(!b)return
+   const a=b.dataset
+   let f
+   if(a.xiSide!==undefined){team=+a.xiSide;pick=0;bench=false;f='[data-xi-side="'+team+'"]'}
+   else if(a.xiPeriod!==undefined){idx=+a.xiPeriod;f='[data-xi-period="'+idx+'"]'}
+   else if(a.xiNumber!==undefined){
+     pick=pick===+a.xiNumber?0:+a.xiNumber
+     f=(b.closest('.xi-list')?'.xi-list ':'.xi-pitch ')+'[data-xi-number="'+a.xiNumber+'"]'
+   }
+   else if(a.xiBench!==undefined){bench=!bench;f='[data-xi-bench]'}
+   else return
+   draw(f)
+   route?.(team,idx,pick)
+ }
+ draw()
+}
