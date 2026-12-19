@@ -705,3 +705,67 @@ body{container-type:inline-size}
  .xi-focus small{font-size:11px}
  .xi-focus a{font-size:11px}
 }
+
+
+/* Mêmes filtres et même hiérarchie avant et après la pause. */
+.hd-halves a{color:var(--muted);font-size:13px;font-weight:595;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border-radius:7px;white-space:nowrap}
+.hd-halves a:hover,.second-names li a:hover,.second-table tr:hover{background:#f2f4f7}
+.hd-halves a[aria-current]{background:var(--ink);color:#fff;font-weight:650}
+.hd-halves a.ft-return:hover{text-decoration:none}
+.hd-compare .ft-return+.ft-return{display:block}
+.ft-subfilter{margin:0 0 15px}
+.ft-subfilter strong{font-size:15px;letter-spacing:-.02em}
+.ft-period-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px;padding:22px 24px;margin-top:18px}
+.ft-period-cards h3{margin:0 0 9px;font-size:18px;letter-spacing:-.025em}
+.ft-period-cards span{font-size:15px;font-weight:640}
+.ft-period-cards p{font-size:13px;color:var(--muted);margin:5px 0 12px}
+.ft-period-cards a{font-size:13px;font-weight:650;color:var(--accent)}
+.ft-period-cards a:hover,.second-names a:hover,.second-table a:hover{text-decoration:underline}
+.second-note{margin:0 0 16px;padding:10px 15px;background:#fff8e9;border-left:3px solid #d59a3d;color:#66451d;font-size:13px;line-height:1.55;border-radius:3px 7px 7px 3px}
+.second-names ul,.second-actions ol{list-style:none;padding:0;margin:6px 0 14px}
+.second-names li a,.second-names>div,.second-actions li{display:grid;gap:8px;align-items:center;font-size:13px;grid-template-columns:26px minmax(0,1fr) 56px 45px;padding:10px 0;text-align:right}
+.second-names>div,.second-actions li{color:var(--muted)}
+.second-names>div{padding:14px 0 0;font-size:12px}
+.second-names>div span:first-child{grid-column:span 2;text-align:left}
+.second-names li a,.second-actions li{border-top:1px solid var(--line);min-height:45px}
+.second-names .hd-crest{width:24px}
+.second-names strong,.second-actions strong{text-align:left;font-weight:610;color:var(--ink)}
+.second-actions li{grid-template-columns:45px 1fr 1.4fr}
+.second-actions .ft-return{display:inline-block;margin-top:13px}
+.second-table{padding:19px 22px}
+.second-table .hd-map-teams{max-width:380px;margin-bottom:12px}
+.second-table [role=region]{overflow-x:auto;margin-bottom:16px}
+.second-table table{border-spacing:0;border-collapse:separate;width:100%;font-size:13px;white-space:nowrap}
+.second-table :is(td,th){border-bottom:1px solid #e8ebee;padding:12px;text-align:right}
+.second-table th:first-child{position:sticky;left:0;background:#fff;box-shadow:2px 0 0 #edf0f4;text-align:left;padding-left:4px}
+.second-table thead th{font-weight:540;color:var(--muted);font-size:12px}
+.second-table a{display:inline-flex;align-items:center;gap:8px;font-weight:630}
+.second-table .hd-number{width:26px;height:26px;font-size:12px}
+.second-switch{margin:16px 0 12px;display:flex;justify-content:flex-end}
+.second-switch+.hd-filters{margin-top:0}
+.hd-attempts li.ft-goal b{background:#087550;color:#fff;border-radius:5px;padding:4px 10px}
+.hd-attempts li b{max-width:98px;text-align:right}
+@media(max-width:750px){
+ .ft-period-cards{grid-template-columns:minmax(0,1fr);padding:17px;gap:17px}
+ .ft-period-cards>div+div{border-top:1px solid var(--line);padding-top:16px}
+ .ft-subfilter{flex-wrap:wrap}
+ .ft-subfilter strong{font-size:14px}
+ .hd-halves{display:flex;width:100%}
+ .hd-halves a{flex:1;padding-inline:5px;font-size:12px}
+ .second-table{padding:14px 12px}
+ .second-table :is(td,th){padding:11px 8px}
+ .second-note{font-size:12px;margin:0 0 12px;padding:9px 11px}
+ .second-switch{justify-content:flex-start}
+ .second-names li a,.second-names>div{grid-template-columns:22px minmax(0,1fr) 48px 33px;font-size:12px}
+ .hd-attempts li b{max-width:69px;font-size:11px}
+}
+
+
+.second-switch:has(>h2){justify-content:space-between;align-items:center;margin-top:22px;gap:12px}
+.second-switch h2{font-size:26px;letter-spacing:-.04em}
+.hd-breakdown>.ft-return{display:inline-block;margin-top:12px}
+.hd-filter-heading:has(h2:only-child){min-width:0}
+@media(max-width:580px){
+ .second-switch:has(>h2){margin:14px 0 10px}
+ .second-switch h2{display:none}
+}
