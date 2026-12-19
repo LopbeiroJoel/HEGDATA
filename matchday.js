@@ -9,23 +9,24 @@ const minutes = sec => Math.floor(Math.round(sec)/60)+' min '+String(Math.round(
 export function logo(href) {
  return `<a class="hd-logo" aria-label="HEGDATA, accueil" href="${href}"><img width="35" height="32" src="./hd.svg" alt="">HEGDATA</a>`
 }
-function shirt(i){
- return `<span aria-hidden="true" class="hd-shirt ${clubColor(i)}"></span>`
+const clubName=name=>name==='Sierentz'?'FC Sierentz Kappelen':name
+function crest(i){
+ return `<img class="hd-crest ${clubColor(i)}" src="${i?'./fcsk.png':'./fch.png'}" width="96" height="96" alt="">`
 }
 const trophy='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5c0 4-2.6 7-6 7s-6-3-6-7zM6 5H2v1c0 4 2 6 6 6m10-7h4v1c0 4-2 6-6 6m-4 3v3m-4 3h8m-7 0 1-3h4l1 3"/></svg>'
 export function fixtureHero(data,href=''){
  const date=new Date(data.date+'T12:00:00')
  const dateText=Number.isFinite(date.getTime())?date.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'Date à confirmer'
- const team=i=>`<div class="hd-team">${shirt(i)}<strong>${esc(data.teams[i].name)}</strong></div>`
+ const team=i=>`<div class="hd-team">${crest(i)}<strong>${esc(clubName(data.teams[i].name))}</strong></div>`
  const score=data.teams.every(t=>Number.isInteger(t.score))?data.teams.map(t=>t.score).join(' – '):''
  return `<section class="hd-hero" aria-label="Fiche du match">
  <div class="hd-competition"><span>${trophy}${esc(data.competition?.split(' · ')[0]||'Compétition à confirmer')}</span><span>${dateText}</span></div>
  <div class="hd-face">${team(0)}<div class="hd-center"><strong>${score||'1re mi-temps'}</strong>
- <span>${score?'1re mi-temps · ':''}${minutes(data.duration)}</span>${score?'':'<small>Score à confirmer</small>'}</div>${team(1)}</div>
+ <span>${score?'1re mi-temps · ':''}${minutes(data.duration)}</span></div>${team(1)}</div>
  ${href?`<a class="fixture hd-access" href="${esc(href)}">Ouvrir la fiche du match</a>`:''}</section>`
 }
 function sideLabels(d){
- return `<div class="hd-labels">${d.teams.map((t,i)=>`<span>${shirt(i)}${esc(t.name)}</span>`).join('')}</div>`
+ return `<div class="hd-labels">${d.teams.map((t,i)=>`<span>${crest(i)}${esc(clubName(t.name))}</span>`).join('')}</div>`
 }
 const metrics=[['passes','Passes comptées'],['completed','Passes réussies'],['failed','Passes manquées'],['unknown','Passes sans issue connue'],['shots','Tirs relevés'],['onTarget','Tirs cadrés']]
 function comparison(d,idx,full){
@@ -39,8 +40,8 @@ function comparison(d,idx,full){
  <p class="hd-note">Relevé partiel. ${fr(d.individual[idx].flat().reduce((s,r)=>s+(r.count||0),0))} positions sur ${fr(d.periods[idx].sides.reduce((s,t)=>s+t.count,0))} ont un dossard. Un tiret indique une donnée manquante.</p></section>`
 }
 function picker(d,idx,which,r){
- return `<label class="hd-pick"><span class="hd-reader">Joueur sur le terrain</span>${shirt(which)}<select data-pick aria-label="Joueur sur le terrain">
- ${d.individual[idx].map((team,i)=>`<optgroup label="${esc(d.teams[i].name)}">${team.map(p=>`<option value="${i}-${p.number}" ${i===which&&p.number===r.number?'selected':''}>${givenName(d,i,p.number)||esc(d.teams[i].name.replace(/^FC /,''))} · n° ${p.number}</option>`).join('')}</optgroup>`).join('')}</select>
+ return `<label class="hd-pick"><span class="hd-reader">Joueur sur le terrain</span>${crest(which)}<select data-pick aria-label="Joueur sur le terrain">
+ ${d.individual[idx].map((team,i)=>`<optgroup label="${esc(clubName(d.teams[i].name))}">${team.map(p=>`<option value="${i}-${p.number}" ${i===which&&p.number===r.number?'selected':''}>${givenName(d,i,p.number)||esc(d.teams[i].name.replace(/^FC /,''))} · n° ${p.number}</option>`).join('')}</optgroup>`).join('')}</select>
  <svg viewBox="0 0 16 16" aria-hidden="true" width="16" height="16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></label>`
 }
 function territory(r,which){
@@ -84,7 +85,7 @@ function collectiveReport(period,scope){
 }
 function collectivePitch(d,idx,scope,r){
  const names=['Les deux équipes',...d.teams.map(t=>t.name)]
- const controls=names.map((name,i)=>`<button type="button" data-map-team="${i-1}" aria-pressed="${scope===i-1}" aria-label="${esc(name)}">${i?shirt(i-1):''}${i?esc(name.replace(/^FC /,'')):'Les deux'}</button>`).join('')
+ const controls=names.map((name,i)=>`<button type="button" data-map-team="${i-1}" aria-pressed="${scope===i-1}" aria-label="${esc(clubName(name))}">${i?crest(i-1):''}${i?esc(name.replace(/^FC /,'')):'Les deux'}</button>`).join('')
  const note=r.count?`${fr(r.count)} positions observées, avec ou sans dossard identifié.`:'Aucune position disponible sur cette période.'
  const label=esc(names[scope+1])+', '+esc(d.periods[idx].label)+'. '+note
  const direction=scope===-1?'Les deux équipes':scope===0?'Hégenheim attaque →':'← Sierentz attaque'
@@ -129,7 +130,7 @@ function metric(r,k,detail=false){
  return r[k]==null?'—':fr(r[k])
 }
 function individualStats(d,which,r){
- return `<section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'N° '+r.number} · ${esc(d.teams[which].name)}</h2>
+ return `<section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'N° '+r.number} · ${esc(clubName(d.teams[which].name))}</h2>
  <dl>${fields.map(([key,,label])=>`<div><dt>${label}</dt><dd>${metric(r,key,true)}</dd></div>`).join('')}</dl>
  <p class="hd-note">${r.estimate?.indirect?'* Estimation indirecte fondée sur les réceptions et la part moyenne de passes non attribuées. ':''}Un tiret indique une valeur non documentée. La réussite indique les passes réussies sur celles dont l’issue est connue. Le pourcentage apparaît à partir de 10 issues connues.</p></section>`
 }
@@ -158,7 +159,7 @@ function squad(d,idx,which,group){
  const unattributed=(total.failed||0)-team.reduce((v,r)=>v+(r.failed||0),0)
  const tracked=team.reduce((v,r)=>v+(r.count||0),0)
  return `<section class="hd-box hd-squad" data-group="${group}">
- <div class="hd-squad-title"><div class="hd-switch" role="group" aria-label="Équipe">${d.teams.map((t,i)=>`<button class="${clubColor(i)}" data-side="${i}" aria-pressed="${i===which}">${esc(t.name)}</button>`).join('')}</div>
+ <div class="hd-squad-title"><div class="hd-switch" role="group" aria-label="Équipe">${d.teams.map((t,i)=>`<button class="${clubColor(i)}" data-side="${i}" aria-pressed="${i===which}">${esc(clubName(t.name))}</button>`).join('')}</div>
  <p>${total.passes?`${attributed} passes attribuées sur ${total.passes} comptées`:'Aucune passe documentée'}${unattributed>0?`<br><strong>Passes manquées sans passeur identifié · ${unattributed} sur ${total.failed}</strong>`:''}<br>${fr(tracked)} positions avec dossard sur ${fr(total.count)}</p></div>
  <div class="hd-groups" role="group" aria-label="Statistiques affichées">${[['volume','Passes'],['accuracy','Précision'],['links','Échanges'],['shots','Tirs'],['tracking','Suivi']].map(([k,label])=>`<button data-group-key="${k}" aria-pressed="${group===k}">${label}</button>`).join('')}</div>
  <table><caption class="hd-reader">Statistiques individuelles de ${esc(d.teams[which].name)}</caption><thead><tr><th scope="col">Joueur</th>${fields.map(([k,label,desc])=>`<th class="k-${k}" scope="col" title="${desc}">${label}</th>`).join('')}</tr></thead>
@@ -203,7 +204,7 @@ export function attachReport(host,data,page='match',state={}){
    if(!e.target.matches('[data-pick]'))return
    ;[which,number]=e.target.value.split('-').map(Number)
    Object.assign(state,{which,number})
-   if(page==='joueur'){history.replaceState(null,'',`#joueur/${which}/${number}`);document.title='HEGDATA · N° '+number+' · FC Hégenheim – Sierentz'}
+   if(page==='joueur'){history.replaceState(null,'',`#joueur/${which}/${number}`);document.title='HEGDATA · N° '+number+' · FC Hégenheim – FC Sierentz Kappelen'}
    draw()
    host.querySelector('[data-pick]').focus({preventScroll:true})
  }
