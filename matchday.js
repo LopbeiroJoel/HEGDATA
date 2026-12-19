@@ -18,27 +18,26 @@ function gameClock(sec){
  const n=Math.floor(sec)
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
-function momentum(d,mode,bin){
- const bins=d.matchStats.bins
- const max=Math.max(1,...bins.flatMap(b=>b[mode]))
- const recorded=bins.reduce((s,b)=>s+b.passes[0]+b.passes[1],0)
- const caption=mode==='expanded'?recorded+' passes relevées + '+(d.departures.length-recorded)+' probables':mode==='shots'?'Tirs relevés':mode==='completed'?'Réussies parmi les passes relevées':'Passes relevées'
- const items=bins.map((b,i)=>{
-   const [a,c]=b[mode],time=b.from/60+'–'+(b.to%300?gameClock(Math.round(b.to)):b.to/60)+' min'
-   const bar=(n,side)=>`<span class="mom-bar ${side}" style="--volume:${100*n/max}%"><i></i><b>${n}</b></span>`
-   return `<button type="button" class="mom-bin" data-bin="${i}" aria-pressed="${i===bin}" aria-label="${time}, Hégenheim ${a}, Sierentz ${c}">${bar(a,'heg')}<span class="mom-tick">${b.from/60}′</span>${bar(c,'sie')}</button>`
- }).join('')
- const team=i=>`<div>${crest(i)}<span>${i?'Sierentz':'Hégenheim'}</span><b>${bins.reduce((sum,z)=>sum+z[mode][i],0)}</b></div>`
+// Une barre par minute, groupée par cinq. Les minutes vides restent vides.
+function momentum(d,mode){
+ const shots=mode==='shots'
+ const events=shots?d.shotLog:d.departures
+ const bins=d.matchStats.bins.map(b=>{
+   const minutes=Array.from({length:Math.ceil((b.to-b.from)/60)},()=>[0,0])
+   for(const [second,side] of events){
+     if(second>=b.from&&second<b.to)minutes[Math.floor((second-b.from)/60)][side]++
+   }
+   return minutes
+ })
+ const ceiling=Math.max(1,...bins.flat(2))
+ const bars=bins.map(group=>`<div class="mom-group" style="flex:${group.length}">${group.map(([a,b])=>
+   `<div class="mom-minute"><i class="heg" style="--level:${100*a/ceiling}%"></i><i class="sie" style="--level:${100*b/ceiling}%"></i></div>`).join('')}</div>`).join('')
+ const team=i=>`<div class="${clubColor(i)}">${crest(i)}<span>${i?'Sierentz':'Hégenheim'}</span></div>`
  return `<section class="mom" aria-label="Momentum de la première période">
- <div class="mom-title"><h2>Momentum <small>1re mi-temps · par 5 min</small></h2>
- <div role="group" aria-label="Indicateur du momentum">${[['passes','Passes'],...(bins[0].expanded?[['expanded','Élargi']]:[]),['completed','Réussies'],['shots','Tirs']].map(([k,label])=>`<button type="button" data-momentum="${k}" aria-pressed="${mode===k}">${label}</button>`).join('')}</div></div>
- <div class="mom-scope"><div class="mom-teams">${team(0)}${team(1)}</div><div class="mom-bins">${items}<span class="mom-end">MT</span></div></div>
- <div class="mom-caption"><span data-bin-text aria-live="polite">${binText(bins[bin],mode)}</span><small>${caption} · fin à ${gameClock(Math.round(d.duration))}</small></div></section>`
-}
-function binText(b,mode){
- const [a,c]=b[mode]
- const span=b.from/60+'–'+(b.to%300?gameClock(Math.round(b.to)):b.to/60)+' min'
- return `<b>${span}</b> Hégenheim <strong>${a}</strong> · Sierentz <strong>${c}</strong>${a===c?' · Égalité':''}`
+ <div class="mom-title"><h2>Momentum</h2><div role="group" aria-label="Indicateur du momentum">
+ <button type="button" data-momentum="passes" aria-pressed="${!shots}">Passes</button><button type="button" data-momentum="shots" aria-pressed="${shots}">Tirs</button></div></div>
+ <div class="mom-scope"><div class="mom-teams">${team(0)}${team(1)}</div>
+ <div class="mom-chart${shots?' mom-shots':''}" role="img" aria-label="${shots?'Tirs relevés':'Départs de passe, gestes probables inclus'}. Hégenheim en haut, Sierentz en bas. Du coup d’envoi à la pause.">${bars}</div></div></section>`
 }
 
 export function fixtureHero(data,href=''){
@@ -75,7 +74,7 @@ function territory(r,which){
  const [left,right]=r.halves
  if(!(left+right>0))return ''
  const pct=Math.round(1000*left/(left+right))/10
- const labels=which===-1?['Camp d’Hégenheim','Camp de Sierentz']:which?['Camp adverse','Son camp']:['Son camp','Camp adverse']
+ const labels=which?['Camp adverse','Son camp']:['Son camp','Camp adverse']
  return `<div class="hd-territory" role="group" aria-label="Répartition du temps observé">
    <div><span>${labels[0]} <b>${fr(pct)} %</b></span><span>${labels[1]} <b>${fr(100-pct)} %</b></span></div>
    <div class="hd-territory-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`
@@ -89,39 +88,32 @@ function playingField(label,empty='',arrows=null){
  ${arrows===null?'':`<svg class="hd-arrows" aria-hidden="true" viewBox="0 0 110 70">${arrows}</svg>`}
  ${empty?`<strong>${empty}</strong>`:''}</div>`
 }
-function mapHeader(global){
- return `<div class="hd-map-header"><h2>Zones de présence</h2>
- <div class="hd-switch hd-map-switch" role="group" aria-label="Vue de la carte">
- <button type="button" data-map="player" aria-pressed="${!global}">Par joueur</button>
- <button type="button" data-map="global" aria-pressed="${global}">Globale</button></div></div>`
+function mapChoices(view,teams){
+ const options=[['passes','Passes'],['heat','Présence'],...(teams?[['team','Par équipe']]:[])]
+ return `<div class="hd-switch hd-player-switch" role="group" aria-label="Carte du terrain">${options.map(([id,label])=>`<button type="button" data-view="${id}" aria-pressed="${view===id}">${label}</button>`).join('')}</div>`
 }
-// Les deux grilles sont en coordonnées terrain. Un relevé avec dossard est déjà inclus.
 function collectiveReport(period,scope){
- const sides=scope===-1?period.sides:[period.sides[scope]]
- const spots=[],halves=[0,0]
- if(!sides.every(s=>s.grid?.length===640))return {count:0,spots,halves,collective:true}
- for(let k=0;k<640;k++){
-   const seconds=sides.reduce((sum,s)=>sum+s.grid[k],0)
+ const side=period.sides[scope],spots=[],halves=[0,0]
+ if(side.grid?.length!==640)return {count:0,spots,halves,collective:true}
+ for(const [k,seconds] of side.grid.entries()){
    if(!(seconds>0))continue
    const x=k%32,y=Math.floor(k/32)
    halves[x<16?0:1]+=seconds
    spots.push([(x+.5)*100/32,(y+.5)*100/20,seconds])
  }
- const count=spots.length?sides.reduce((sum,s)=>sum+(s.count||0),0):0
- return {collective:true,count,spots,halves}
+ return {collective:true,count:spots.length?side.count:0,spots,halves}
+}
+function teamTabs(d,which,attr){
+ return `<div class="hd-map-teams" role="group" aria-label="Équipe">${d.teams.map((team,i)=>`<button type="button" ${attr}="${i}" aria-pressed="${which===i}" aria-label="${esc(clubName(team.name))}">${crest(i)}${i?'Sierentz':'Hégenheim'}</button>`).join('')}</div>`
 }
 function collectivePitch(d,idx,scope,r){
- const names=['Les deux équipes',...d.teams.map(t=>t.name)]
- const controls=names.map((name,i)=>`<button type="button" data-map-team="${i-1}" aria-pressed="${scope===i-1}" aria-label="${esc(clubName(name))}">${i?crest(i-1):''}${i?esc(name.replace(/^FC /,'')):'Les deux'}</button>`).join('')
  const note=r.count?`${fr(r.count)} positions observées, avec ou sans dossard identifié.`:'Aucune position disponible sur cette période.'
- const label=esc(names[scope+1])+', '+esc(d.periods[idx].label)+'. '+note
- const direction=scope===-1?'Les deux équipes':scope===0?'Hégenheim attaque →':'← Sierentz attaque'
- return `<section class="hd-box hd-pitch hd-collective">${mapHeader(true)}
- <div class="hd-map-teams" role="group" aria-label="Équipes sur la carte">${controls}</div>
+ const label=esc(clubName(d.teams[scope].name))+', '+esc(d.periods[idx].label)+'. '+note
+ return `<section class="hd-box hd-pitch hd-collective"><div class="hd-pitch-title">${mapChoices('team',true)}${teamTabs(d,scope,'data-map-team')}</div>
  ${playingField(label,r.count?'':'Aucune position disponible')}
  ${territory(r,scope)}
- <div class="hd-key"><span>${direction}</span>${r.count?'<span>Faible <i></i> Forte</span>':''}</div>
- <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note} ${r.count?'La couleur indique la concentration des joueurs sur le terrain.':''}</p></div></section>`
+ <div class="hd-key"><span>${scope?'← Sierentz attaque':'Hégenheim attaque →'}</span>${r.count?'<span>Faible <i></i> Forte</span>':''}</div>
+ <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}</p></div></section>`
 }
 function passGlyph(row,index,side,chosen){
  const [,ok,x,y,xx,yy]=row
@@ -172,22 +164,26 @@ function passBoard(d,idx,which,r,result,chosen,broad){
  <div class="hd-coverage"><p class="hd-note" aria-live="polite">${chosen!==null?passDescription(all[chosen],which)+'. ':''}${note}${visible.some(([a])=>a[7])?' Une diagonale vers la touche reste à vérifier.':''}${all.length?' Sélectionnez un horaire ou une flèche pour isoler le geste. Positions approximatives.':''}</p></div>`
 }
 
-function pitch(d,idx,which,r,href,points,passing=false,result=0,chosen=null,broad=true){
+function pitch(d,idx,which,r,href,points,passing=false,result=0,chosen=null,broad=true,directory=false){
  const name=[givenName(d,which,r.number),esc(d.teams[which].name)].filter(Boolean).join(', ')
  const interval=d.periods[idx]
  const pct=100*(r.seconds||0)/(interval.to-interval.from)
  const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} ${Math.round(r.seconds)===1?'observée':'observées'} (${pct>0&&pct<.1?'&lt; 0,1':fr(pct)} % de la période)${r.sampleMinutes?` · Présence documentée sur ${r.sampleMinutes} des ${Math.ceil((interval.to-interval.from)/60)} minutes`:''}`:'Aucun relevé individuel sur cette période.'
  const legend=r.count>=10&&!points?'<span>0 s <i></i> 10 s et +</span>':'<span>Points relevés</span>'
  const step=(dir,text)=>`<button data-step="${dir}" type="button" aria-label="${text}" title="${text}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${dir===1?'M6 3l5 5-5 5':'M10 3L5 8l5 5'}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
- const options=d.passArrows?`<div class="hd-switch hd-player-switch" role="group" aria-label="Carte du joueur"><button type="button" data-view="heat" aria-pressed="${!passing}">Présence</button><button type="button" data-view="passes" aria-pressed="${passing}">Passes</button></div>`:'<h2>Présence individuelle</h2>'
- const top=`<section class="hd-box hd-pitch${passing?' hd-passing':''}">${href?mapHeader(false):'<div class="hd-pitch-title">'+options}
- <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div>${href?'':'</div>'}`
- if(passing)return top+passBoard(d,idx,which,r,result,chosen,broad)+'</section>'
+ const options=d.passArrows?mapChoices(passing?'passes':'heat',!!href&&!directory):'<h2>Présence individuelle</h2>'
+ const link=href?`<a class="hd-profile-link" href="${esc(href)}">Voir la fiche <span aria-hidden="true">↗</span></a>`:''
+ const top=`<section class="hd-box hd-pitch${passing?' hd-passing':''}">
+ ${directory?`<div class="hd-player-title"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'Sierentz · n° '+r.number}</h2>${link}</div>`:''}
+ <div class="hd-pitch-title">${options}
+ <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div></div>`
+ const footer=directory?'':link
+ if(passing)return top+passBoard(d,idx,which,r,result,chosen,broad)+footer+'</section>'
  return `${top}
  ${playingField(`${name}, numéro ${r.number}. ${note}`,r.count?'':'Aucune position attribuée à ce joueur')}
  ${territory(r,which)}
  <div class="hd-key"><span>${which?'← Sierentz attaque':'Hégenheim attaque →'}</span>${r.count?legend:''}${r.count>=10?`<button type="button" class="hd-map-mode" data-density aria-label="${points?'Voir la densité sur le terrain':'Points seuls sur le terrain'}">${points?'Voir la densité':'Points seuls'}</button>`:''}</div>
- <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}${r.count&&r.sampleMinutes<=3?' · Échantillon trop court pour dégager une zone habituelle.':''}</p>${href?`<a href="${esc(href)}">Fiche du n° ${r.number}</a>`:'<a href="#global">Carte globale du match</a>'}</div></section>`
+ <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}${r.count&&r.sampleMinutes<=3?' · Échantillon trop court pour dégager une zone habituelle.':''}</p>${footer}</div></section>`
 }
 const fields=[
  ['passes','Comptées','Passes comptées'],['extra','À vérifier','Départs à vérifier'],['completed','Réussies','Passes réussies'],
@@ -227,6 +223,33 @@ function connections(d,idx,which,r){
  ${missing.some(n=>n>0)?`<tr class="hd-partial"><th scope="row">Partenaire non identifié</th><td>${missing[0]||'—'}</td><td>${missing[1]||'—'}</td></tr>`:''}</tbody></table>
  <p class="hd-note">Les passes sans partenaire identifié restent dans les totaux du joueur.</p>`:'<p class="hd-note">Aucun échange avec deux dossards identifiés sur cette période.</p>'}
  </section>`
+}
+function roster(d,idx,which,r,sort){
+ const team=d.individual[idx][which]
+ const val=p=>sort==='shots'?p.shots||0:sort==='traces'?(p.passes||0)+p.extra:p.number
+ const rows=[...team].sort((a,b)=>(sort==='number'?1:-1)*(val(a)-val(b))||a.number-b.number)
+ const head=(key,label)=>`<button type="button" data-sort="${key}" aria-pressed="${sort===key}">${label}${sort===key?key==='number'?' ↑':' ↓':''}</button>`
+ const max=Math.max(1,...team.map(p=>(p.passes||0)+p.extra))
+ const row=p=>{
+   const name=givenName(d,which,p.number)||'N° '+p.number
+   const total=(p.passes||0)+p.extra
+   return `<button type="button" class="hd-roster-row ${clubColor(which)}" data-kit="${p.number}" aria-pressed="${p.number===r.number}" aria-label="${playerLabel(d,which,p.number)} · ${total} tracés">
+   <span><span class="hd-number">${p.number}</span>${name}</span>
+   <span class="hd-meter"><i aria-hidden="true"><i style="width:${100*(p.passes||0)/max}%"></i><i style="width:${100*p.extra/max}%"></i></i>${total||'—'}</span>
+   <span>${p.shots??'—'}</span></button>`
+ }
+ return `<section class="hd-box hd-roster" aria-label="Joueurs de ${esc(clubName(d.teams[which].name))}">
+ ${teamTabs(d,which,'data-side')}
+ <div class="hd-roster-head" role="group" aria-label="Trier les joueurs">${head('number','Joueur')}${head('traces','Tracés')}${head('shots','Tirs')}</div>
+ ${rows.map(row).join('')}
+ <div class="hd-roster-key"><span>Départs attribués</span><span>À vérifier</span></div>
+ </section>`
+}
+function playerBoard(d,idx,which,r,points,passing,result,chosen,broad,sort){
+ const profile=`#joueur/${which}/${r.number}/${passing?'passes':'presence'}`
+ const list=roster(d,idx,which,r,sort)
+ const field=pitch(d,idx,which,r,profile,points,passing,result,chosen,broad,true)
+ return matchMedia('(max-width: 800px)').matches?field+list:list+field
 }
 function squad(d,idx,which,group){
  const team=d.individual[idx][which],total=d.periods[idx].sides[which]
@@ -319,33 +342,30 @@ export function summary(){
  return '<div class="hd-report"></div>'
 }
 export function attachReport(host,data,page='match',state={}){
- let {idx=0,which=0,number=4,group='volume',points=false,global=false,mapTeam=-1,passing=false}=state
- let result=0,chosen=null,mode=data.departures?'expanded':'passes',bin=0,broad=true
- const showMomentum=data.matchStats&&(page==='match'||page==='stats')
- const peak=()=>data.matchStats.bins.reduce((best,b,i,list)=>b[mode][0]+b[mode][1]>list[best][mode][0]+list[best][mode][1]?i:best,0)
- if(showMomentum)bin=peak()
- const selectBin=b=>{
-   if(!b)return
-   bin=+b.dataset.bin
-   for(const el of host.querySelectorAll('[data-bin]'))el.setAttribute('aria-pressed',String(b===el))
-   host.querySelector('[data-bin-text]').innerHTML=binText(data.matchStats.bins[bin],mode)
+ let {idx=0,which=0,number=4,group='volume',points=false,byTeam=false,mapTeam=0,sort='number',compare=false}=state
+ let passing=!!data.passArrows&&state.passing!==false
+ let result=0,chosen=null,mode='passes',broad=true
+ const showMomentum=data.matchStats&&data.departures&&(page==='match'||page==='stats')
+ const setRoute=()=>{
+   if(page==='joueur')history.replaceState(null,'',`#joueur/${which}/${number}/${passing?'passes':'presence'}`)
+   if(page==='match')state.onMap?.(byTeam,mapTeam)
  }
- host.onpointerover=e=>{if(e.pointerType==='mouse')selectBin(e.target.closest('[data-bin]'))}
- host.addEventListener('focusin',e=>selectBin(e.target.closest('[data-bin]')))
- const setRoute=()=>history.replaceState(null,'',`#joueur/${which}/${number}${passing?'/passes':''}`)
+ const resetSelection=()=>{result=0;chosen=null}
  const draw=()=>{
    const p=data.periods[idx],team=data.individual[idx][which]
-   const r=team.find(v=>v.number===number)||team.find(v=>v.count)||team[0]
-   const map=page==='match'&&global?collectiveReport(p,mapTeam):null
-   const url=state.profileUrl?state.profileUrl(which,r.number,idx):`#joueur/${which}/${r.number}`
-   const heading={match:'Vue d’ensemble',stats:'Statistiques · 1re mi-temps',joueurs:'Statistiques par joueur',joueur:'Fiche du joueur'}[page]
+   const r=team.find(v=>v.number===number)||team.find(v=>v.passes)||team[0]
+   number=r.number
+   const map=page==='match'&&byTeam?collectiveReport(p,mapTeam):null
+   const url=state.profileUrl?state.profileUrl(which,r.number,idx):`#joueur/${which}/${r.number}/${passing?'passes':'presence'}`
+   const heading={match:'Vue d’ensemble',stats:'Statistiques · 1re mi-temps',joueurs:'Joueurs',joueur:'Fiche du joueur'}[page]
    let content
    if(page==='stats')content=detailed(data,idx)
-   else if(page==='joueurs')content=squad(data,idx,which,group)
+   else if(page==='joueurs')content=compare?squad(data,idx,which,group):playerBoard(data,idx,which,r,points,passing,result,chosen,broad,sort)
    else if(page==='joueur')content=pitch(data,idx,which,r,'',points,passing,result,chosen,broad)+individualStats(data,which,r)+connections(data,idx,which,r)
-   else content=(map?collectivePitch(data,idx,mapTeam,map):pitch(data,idx,which,r,url,points))+comparison(data,idx,false)
-   host.innerHTML=`${showMomentum?momentum(data,mode,bin):''}${page==='joueur'?'<a class="hd-back" href="#joueurs">Tous les joueurs</a>':''}<div class="hd-filters"><h2>${heading}</h2><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
-   <div class="hd-columns${page==='stats'?' hd-full-stats':''}">${content}</div>`
+   else content=(map?collectivePitch(data,idx,mapTeam,map):pitch(data,idx,which,r,url,points,passing,result,chosen,broad))+comparison(data,idx,false)
+   const switcher=page==='joueurs'?`<button type="button" class="hd-compare-toggle" data-compare aria-pressed="${compare}">${compare?'Voir les cartes':'Comparer les joueurs'}</button>`:''
+   host.innerHTML=`${showMomentum?momentum(data,mode):''}${page==='joueur'?'<a class="hd-back" href="#joueurs">Tous les joueurs</a>':''}<div class="hd-filters"><div class="hd-filter-heading"><h2>${heading}</h2>${page==='joueurs'&&!compare?'<button type="button" class="hd-to-list" data-to-list>Liste des joueurs <span aria-hidden="true">↓</span></button>':''}${switcher}</div><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
+   <div class="hd-columns${page==='stats'?' hd-full-stats':page==='joueurs'&&!compare?' hd-directory':''}">${content}</div>`
    state.onPeriod?.(idx)
    const canvas=host.querySelector('canvas')
    if(canvas)paint(canvas,map||r,map?false:points)
@@ -368,12 +388,39 @@ export function attachReport(host,data,page='match',state={}){
  host.onclick=e=>{
    const metricButton=e.target.closest('[data-momentum]')
    if(metricButton){
-     mode=metricButton.dataset.momentum;bin=peak()
-     host.querySelector('.mom').outerHTML=momentum(data,mode,bin)
+     mode=metricButton.dataset.momentum
+     host.querySelector('.mom').outerHTML=momentum(data,mode)
      host.querySelector('[data-momentum="'+mode+'"]').focus({preventScroll:true})
      return
    }
-   if(e.target.closest('[data-bin]')){selectBin(e.target.closest('[data-bin]'));return}
+   if(e.target.closest('[data-to-list]')){
+     host.querySelector('.hd-roster').scrollIntoView({block:'start'})
+     host.querySelector('[data-side][aria-pressed=true]').focus({preventScroll:true})
+     return
+   }
+   if(e.target.closest('[data-compare]')){
+     compare=!compare;state.compare=compare;resetSelection()
+     draw()
+     host.querySelector('[data-compare]').focus({preventScroll:true})
+     return
+   }
+   const sortBy=e.target.closest('[data-sort]')
+   if(sortBy){
+     sort=sortBy.dataset.sort;state.sort=sort;draw()
+     host.querySelector('[data-sort="'+sort+'"]').focus({preventScroll:true})
+     return
+   }
+   const kit=e.target.closest('[data-kit]')
+   if(kit){
+     number=Number(kit.dataset.kit);resetSelection()
+     passing=true;Object.assign(state,{number,which,passing})
+     draw()
+     if(matchMedia('(max-width: 800px)').matches){
+       host.querySelector('.hd-pitch').scrollIntoView({block:'start'})
+       host.querySelector('[data-view="passes"]').focus({preventScroll:true})
+     }else host.querySelector('[data-kit="'+number+'"]').focus({preventScroll:true})
+     return
+   }
    const level=e.target.closest('[data-broad]')
    if(level){
      broad=level.dataset.broad==='1';result=0;chosen=null
@@ -402,22 +449,22 @@ export function attachReport(host,data,page='match',state={}){
      const value=selection.getAttribute(key)
      chosen=null
      if(key==='data-view'){
-       passing=value==='passes';state.passing=passing;result=0;setRoute()
+       byTeam=value==='team'
+       if(!byTeam)passing=value==='passes'
+       else if(!host.querySelector('.hd-collective'))mapTeam=which
+       Object.assign(state,{passing,byTeam,mapTeam})
+       result=0;setRoute()
      }else result=Number(value)
      draw()
      host.querySelector('['+key+'="'+value+'"]').focus({preventScroll:true})
      return
    }
-   const mapButton=e.target.closest('button[data-map],button[data-map-team]')
+   const mapButton=e.target.closest('button[data-map-team]')
    if(mapButton){
-     const key=mapButton.hasAttribute('data-map')?'data-map':'data-map-team'
-     const value=mapButton.getAttribute(key)
-     if(key==='data-map')global=value==='global'
-     else mapTeam=Number(value)
-     Object.assign(state,{global,mapTeam})
-     state.onMap?.(global,mapTeam)
-     draw()
-     host.querySelector('['+key+'="'+value+'"]').focus({preventScroll:true})
+     mapTeam=Number(mapButton.dataset.mapTeam)
+     state.mapTeam=mapTeam
+     setRoute();draw()
+     host.querySelector('[data-map-team="'+mapTeam+'"]').focus({preventScroll:true})
      return
    }
    if(e.target.closest('[data-density]')){
@@ -439,7 +486,14 @@ export function attachReport(host,data,page='match',state={}){
    }
    const b=e.target.closest('button[data-side],button[data-period],button[data-group-key]')
    if(!b)return
-   if(b.hasAttribute('data-side'))which=Number(b.dataset.side)
+   if(b.hasAttribute('data-side')){
+     const next=Number(b.dataset.side)
+     if(next!==which){
+       which=next;resetSelection()
+       number=data.individual[idx][which].reduce((best,p)=>((p.passes||0)+p.extra>(best.passes||0)+best.extra?p:best)).number
+       passing=!!data.passArrows;Object.assign(state,{number,passing})
+     }
+   }
    else if(b.hasAttribute('data-period')){idx=Number(b.dataset.period);result=0;chosen=null}
    else group=b.dataset.groupKey
    const attr=b.hasAttribute('data-side')?'data-side':b.hasAttribute('data-period')?'data-period':'data-group-key'
@@ -456,7 +510,7 @@ function paint(canvas,r,points){
  layer.width=W;layer.height=H
  const c=layer.getContext('2d'),image=c.createImageData(W,H),field=new Float32Array(W*H)
  const xFor=x=>10+4.2*x,yFor=y=>6+2.68*y
- // Sur les cartes collectives, même échelle de densité relative pour les deux clubs et les quatre périodes.
+ // Sur les cartes d’équipe, même échelle de densité relative pour chaque club et période.
  const sigma=r.collective?11.2:8,radius=Math.ceil(3*sigma)
  const intensity=r.collective?6/(.025*(r.halves[0]+r.halves[1]||1)):.6
  if(!points&&r.count>=10)for(const [x,y,t] of r.spots){
