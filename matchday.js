@@ -19,7 +19,7 @@ function gameClock(sec){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
 // Une barre par minute, groupée par cinq. Les minutes vides restent vides.
-function momentum(d,mode){
+function momentum(d,mode,scope=1){
  const shots=mode==='shots'
  const events=shots?d.shotLog:d.departures
  const bins=d.matchStats.bins.map(b=>{
@@ -30,14 +30,15 @@ function momentum(d,mode){
    return minutes
  })
  const ceiling=Math.max(1,...bins.flat(2))
- const bars=bins.map(group=>`<div class="mom-group" style="flex:${group.length}">${group.map(([a,b])=>
+ const bars=bins.map((group,i)=>`<div class="mom-group${!scope&&i===10?' ft-split':''}" style="flex:${group.length}">${group.map(([a,b])=>
    `<div class="mom-minute"><i class="heg" style="--level:${100*a/ceiling}%"></i><i class="sie" style="--level:${100*b/ceiling}%"></i></div>`).join('')}</div>`).join('')
  const team=i=>`<div class="${clubColor(i)}">${crest(i)}<span>${i?'Sierentz':'Hégenheim'}</span></div>`
- return `<section class="mom" aria-label="Momentum de la première période">
- <div class="mom-title"><h2>Momentum</h2><div role="group" aria-label="Indicateur du momentum">
+ const period=['Match','Avant la pause','Après la pause'][scope]
+ return `<section class="mom" aria-label="Momentum · ${period}">
+ <div class="mom-title"><h2>Momentum <small>${period}</small></h2><div role="group" aria-label="Indicateur du momentum">
  <button type="button" data-momentum="passes" aria-pressed="${!shots}">Passes</button><button type="button" data-momentum="shots" aria-pressed="${shots}">Tirs</button></div></div>
  <div class="mom-scope"><div class="mom-teams">${team(0)}${team(1)}</div>
- <div class="mom-chart${shots?' mom-shots':''}" role="img" aria-label="${shots?'Tirs relevés':'Départs de passe, gestes probables inclus'}. Hégenheim en haut, Sierentz en bas. Du coup d’envoi à la pause.">${bars}</div></div></section>`
+ <div class="mom-chart${shots?' mom-shots':''}" role="img" aria-label="${shots?'Tirs relevés':'Départs de passe, gestes probables inclus'}. Hégenheim en haut, Sierentz en bas. ${period}.">${bars}</div></div></section>`
 }
 
 export function fixtureHero(data,href=''){
@@ -47,7 +48,7 @@ export function fixtureHero(data,href=''){
  const score=data.score
  return `<section class="hd-hero" aria-label="Fiche du match">
  <div class="hd-competition"><span>${trophy}${esc(data.competition?.split(' · ')[0]||'Compétition à confirmer')}</span><span>${dateText}</span></div>
- <div class="hd-face">${team(0)}<div class="hd-center">${score?`<small>Terminé</small><strong class="hd-final">${score.final.join(' – ')}</strong><span>Mi-temps ${score.halfTime.join('–')}</span><span class="hd-goal"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path d="M10 6l4 3-1.6 4.5H7.6L6 9Z" fill="currentColor"/><path d="M10 6V1M6 9L1 7m13 2 5-2m-6 6 3 4m-9-4-3 4"/></svg>${givenName(data,0,score.scorer)||'Tevairoa'}</span>`:`<strong>1re mi-temps</strong><span>${minutes(data.duration)}</span>`}</div>${team(1)}</div>
+ <div class="hd-face">${team(0)}<div class="hd-center">${score?`<small>Terminé</small><strong class="hd-final">${score.final.join(' – ')}</strong><span>Mi-temps ${score.halfTime.join('–')}</span><span class="hd-goal"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path d="M10 6l4 3-1.6 4.5H7.6L6 9Z" fill="currentColor"/><path d="M10 6V1M6 9L1 7m13 2 5-2m-6 6 3 4m-9-4-3 4"/></svg>${givenName(data,0,score.scorer)||'Alexis'} ${score.goalMinute||''}</span>`:`<strong>1re mi-temps</strong><span>${minutes(data.duration)}</span>`}</div>${team(1)}</div>
  ${href?`<a class="fixture hd-access" href="${esc(href)}">Ouvrir la fiche du match</a>`:''}</section>`
 }
 function sideLabels(d){
@@ -61,7 +62,8 @@ function comparison(d,idx,full){
    const bars=measurable?`<div class="hd-track" aria-hidden="true">${[a,b].map((n,i)=>`<i class="${clubColor(i)}" style="--share:${100*n/Math.max(a,b)}%"></i>`).join('')}</div>`:''
    return `<div class="hd-stat"><div><b>${fr(a)}</b><span>${title}</span><b>${fr(b)}</b></div>${bars}</div>`
  }).join('')
- return `<section class="hd-box hd-compare"><h2>Statistiques du match${idx?` <small>${esc(d.periods[idx].label)}</small>`:''}</h2>${sideLabels(d)}${rows}
+ return `<section class="hd-box hd-compare"><h2>Première mi-temps${idx?` <small>${esc(d.periods[idx].label)}</small>`:''}</h2>${sideLabels(d)}${rows}
+ ${d.afterBreak&&!d.privateView?'<a class="ft-return" href="#stats">Bilan des deux mi-temps →</a>':''}
  <p class="hd-note">Relevé partiel. ${fr(d.individual[idx].flat().reduce((s,r)=>s+(r.count||0),0))} positions sur ${fr(d.periods[idx].sides.reduce((s,t)=>s+t.count,0))} ont un dossard. Un tiret indique une donnée manquante.</p></section>`
 }
 function picker(d,idx,which,r){
@@ -175,7 +177,7 @@ function pitch(d,idx,which,r,href,points,passing=false,result=0,chosen=null,broa
  const link=href?`<a class="hd-profile-link" href="${esc(href)}">Voir la fiche <span aria-hidden="true">↗</span></a>`:''
  const top=`<section class="hd-box hd-pitch${passing?' hd-passing':''}">
  ${directory?`<div class="hd-player-title"><h2><span class="hd-number ${clubColor(which)}">${r.number}</span>${givenName(d,which,r.number)||'Sierentz · n° '+r.number}</h2>${link}</div>`:''}
- <div class="hd-pitch-title">${options}
+ ${directory?'<div class="ft-scope">Première mi-temps</div>':''}<div class="hd-pitch-title">${options}
  <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div></div>`
  const footer=directory?'':link
  if(passing)return top+passBoard(d,idx,which,r,result,chosen,broad)+footer+'</section>'
@@ -189,7 +191,7 @@ const fields=[
  ['passes','Comptées','Passes comptées'],['extra','À vérifier','Départs à vérifier'],['completed','Réussies','Passes réussies'],
  ['accuracy','Réussite','Réussies / issues connues'],['failed','Manquées','Passes manquées'],['unknown','Inconnues','Issue inconnue'],
  ['received','Reçues','Passes reçues'],['beforeShot','Avant tir','Passes avant tir'],['shots','Tirs','Tirs relevés'],
- ['onTarget','Cadrés','Tirs cadrés'],['goals','Buts','Buts relevés'],['count','Positions','Positions relevées']
+ ['onTarget','Cadrés','Tirs cadrés'],['goals','Buts','Buts en 1re mi-temps'],['count','Positions','Positions relevées']
 ]
 function metric(r,k,detail=false){
  if(k==='accuracy'){
@@ -338,6 +340,75 @@ function detailed(d,idx){
  <details class="hd-box hd-missing"><summary>Données non mesurées</summary><p class="hd-note">Possession, xG, grosses occasions, duels, tacles, fautes, cartons, hors-jeu, corners, courses et distances n’ont pas de relevé fiable pour cette période.</p></details></div>`
 }
 
+// Horloges des périodes séparées pour que les arrêts de jeu restent du bon côté de la pause.
+function recordedShots(d){
+ return [d.shotLog.map(([t,c,n,a])=>[t,c,n,'target',a]),d.afterBreak.shots]
+}
+const finishes={target:'Cadré',unclear:'Cadrage incertain',line:'Sauvé sur la ligne',wide:'Non cadré',saved:'Arrêt du gardien',goal:'But'}
+const clockHalf=(half,s)=>gameClock(s+(half===2?2700:0))
+function highlights(d,side,r){
+ if(!d.afterBreak)return ''
+ const rows=d.afterBreak.shots.filter(([,c,n,out,pass])=>c===side&&(r.number===n||out==='goal'&&pass===r.number))
+ if(!rows.length)return ''
+ return `<aside class="ft-highlight"><strong>${playerLabel(d,side,r.number)} · Après la pause</strong>${rows.map(([t,c,n,out,a])=>`<a href="#stats/seconde"><time>${clockHalf(2,t)}</time> ${n!==r.number?'Passe décisive':out==='goal'?'But au second poteau':finishes[out]} <span aria-hidden="true">↗</span></a>`).join('')}</aside>`
+}
+function matchOverview(d,scope){
+ const combined=recordedShots(d).flatMap((a,i)=>a.map(row=>[i+1,...row])).filter(row=>!scope||row[0]===scope)
+ const tally=fn=>[0,1].map(side=>combined.filter(([half,t,c,n,kind,pass])=>c===side&&fn(kind,n,pass)).length)
+ const item=(label,pair)=>{
+   const max=Math.max(...pair,1)
+   return `<div class="hd-stat"><div><b>${fr(pair[0])}</b><span>${label}</span><b>${fr(pair[1])}</b></div><div class="hd-track" aria-hidden="true">${pair.map((v,k)=>`<i class="${clubColor(k)}" style="--share:${100*v/max}%"></i>`).join('')}</div></div>`
+ }
+ const row=([half,t,c,n,out,a])=>{
+   const player=n?`<a href="#joueur/${c}/${n}">${playerLabel(d,c,n)}</a>`:(c?'Sierentz':'Hégenheim')
+   const helper=out==='goal'&&a?`<small>Centre de <a href="#joueur/0/${a}">${givenName(d,c,a)}</a></small>`:''
+   return `<li class="${out==='goal'?'ft-goal':''}"><time>${clockHalf(half,t)}</time>${crest(c)}<div>${player}${helper}</div><span>${finishes[out]}</span></li>`
+ }
+ const group=half=>`<li class="ft-break">${half===1?'Première':'Deuxième'} mi-temps</li>`+combined.filter(v=>v[0]===half).map(row).join('')
+ return `<div class="hd-columns ft-columns">
+ <section class="hd-box ft-numbers"><h2>Comparaison des équipes</h2>${sideLabels(d)}
+ ${item('Buts',tally(k=>k==='goal'))}
+ ${item('Tirs relevés',tally(()=>true))}
+ ${item('Cadrés confirmés',tally(k=>['goal','saved','line','target'].includes(k)))}
+ ${item('Non cadrés',tally(k=>k==='wide'))}
+ ${item('Cadrage incertain',tally(k=>k==='unclear'))}
+ ${item('Tireurs identifiés',[0,1].map(side=>new Set(combined.filter(r=>r[2]===side&&r[3]).map(r=>r[3])).size))}
+ <p class="hd-note">Les tirs sont ceux retrouvés sur la vidéo. Un sauvetage sur la ligne compte comme un tir cadré.${scope===1?'':' Deux gestes restent à vérifier.'}</p>
+ ${scope===1?'':`<details class="ft-check"><summary>Actions à vérifier</summary><p>50:04 · Ballon sur le poteau dans un duel. Le dernier contact est masqué.</p><p>50:42 · Tête possible d’Elias devant un défenseur. Le gardien capte le ballon.</p><p>Ces deux actions sont exclues des totaux.</p></details>`}
+ </section>
+ <section class="hd-box ft-timeline"><h2>Chronologie des tirs</h2><ol>${scope?group(scope):group(1)+group(2)}</ol></section>
+ </div>`
+}
+export function attachBalance(host,d,view){
+ let scope=view==='seconde'?2:view==='avant'?1:0
+ let mode='shots'
+ const render=()=>{
+   const selection=mode==='passes'?1:scope
+   const first=recordedShots(d)[0],last=d.afterBreak.shots
+   const gap=Math.ceil(d.duration/60)*60
+   const groups=(duration,offset)=>Array.from({length:Math.ceil(duration/300)},(_,j)=>({from:offset+j*300,to:offset+Math.min(duration,j*300+300)}))
+   const bins=selection===1?groups(d.duration,0):selection===2?groups(d.afterBreak.duration,0):[...groups(d.duration,0),...groups(d.afterBreak.duration,gap)]
+   const shots=selection===1?first:selection===2?last:[...first,...last.map(([t,...rest])=>[t+gap,...rest])]
+   const chart=momentum({...d,shotLog:shots,matchStats:{bins}},mode,selection)
+   const nav=['Match','1re mi-temps','2e mi-temps'].map((s,k)=>`<button type="button" data-half="${k}" aria-pressed="${scope===k}">${s}</button>`).join('')
+   const passInfo=scope===1?`<p>Avant la pause, ${fr(d.periods[0].sides[0].passes)} passes ont été relevées pour Hégenheim et ${fr(d.periods[0].sides[1].passes)} pour Sierentz.</p>`:`<p>Le contrôle des passes après la pause ne permet pas de publier un total fiable sur le match. Les cartes et les taux de réussite couvrent la première mi-temps.</p>`
+   host.innerHTML=`${chart}<div class="hd-filters ft-head"><h2>Statistiques</h2><div class="hd-periods" role="group" aria-label="Période du bilan">${nav}</div></div>${matchOverview(d,scope)}
+   <section class="hd-box ft-passes"><div><h2>Passes et positions</h2>${passInfo}</div><a href="#stats/premiere">Détail de la première mi-temps <span aria-hidden="true">→</span></a></section>`
+ }
+ host.onclick=e=>{
+   const half=e.target.closest('[data-half]'),metric=e.target.closest('[data-momentum]')
+   if(!half&&!metric)return
+   if(half){
+     scope=Number(half.dataset.half)
+     if(scope!==1)mode='shots'
+     history.replaceState(null,'',['#stats','#stats/avant','#stats/seconde'][scope])
+   }else mode=metric.dataset.momentum
+   render()
+   host.querySelector(half?'[data-half][aria-pressed=true]':'[data-momentum][aria-pressed=true]').focus({preventScroll:true})
+ }
+ render()
+}
+
 export function summary(){
  return '<div class="hd-report"></div>'
 }
@@ -357,14 +428,14 @@ export function attachReport(host,data,page='match',state={}){
    number=r.number
    const map=page==='match'&&byTeam?collectiveReport(p,mapTeam):null
    const url=state.profileUrl?state.profileUrl(which,r.number,idx):`#joueur/${which}/${r.number}/${passing?'passes':'presence'}`
-   const heading={match:'Vue d’ensemble',stats:'Statistiques · 1re mi-temps',joueurs:'Joueurs',joueur:'Fiche du joueur'}[page]
+   const heading={match:'Première mi-temps',stats:'Détail · 1re mi-temps',joueurs:'Joueurs',joueur:'Fiche · 1re mi-temps'}[page]
    let content
    if(page==='stats')content=detailed(data,idx)
    else if(page==='joueurs')content=compare?squad(data,idx,which,group):playerBoard(data,idx,which,r,points,passing,result,chosen,broad,sort)
    else if(page==='joueur')content=pitch(data,idx,which,r,'',points,passing,result,chosen,broad)+individualStats(data,which,r)+connections(data,idx,which,r)
    else content=(map?collectivePitch(data,idx,mapTeam,map):pitch(data,idx,which,r,url,points,passing,result,chosen,broad))+comparison(data,idx,false)
    const switcher=page==='joueurs'?`<button type="button" class="hd-compare-toggle" data-compare aria-pressed="${compare}">${compare?'Voir les cartes':'Comparer les joueurs'}</button>`:''
-   host.innerHTML=`${showMomentum?momentum(data,mode):''}${page==='joueur'?'<a class="hd-back" href="#joueurs">Tous les joueurs</a>':''}<div class="hd-filters"><div class="hd-filter-heading"><h2>${heading}</h2>${page==='joueurs'&&!compare?'<button type="button" class="hd-to-list" data-to-list>Liste des joueurs <span aria-hidden="true">↓</span></button>':''}${switcher}</div><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
+   host.innerHTML=`${showMomentum?momentum(data,mode):''}${page==='joueur'?'<a class="hd-back" href="#joueurs">Tous les joueurs</a>':''}${page==='joueur'?highlights(data,which,r):''}<div class="hd-filters"><div class="hd-filter-heading"><h2>${heading}</h2>${page==='stats'?'<a class="ft-return" href="#stats">Bilan du match ↗</a>':''}${page==='joueurs'&&!compare?'<button type="button" class="hd-to-list" data-to-list>Liste des joueurs <span aria-hidden="true">↓</span></button>':''}${switcher}</div><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
    <div class="hd-columns${page==='stats'?' hd-full-stats':page==='joueurs'&&!compare?' hd-directory':''}">${content}</div>`
    state.onPeriod?.(idx)
    const canvas=host.querySelector('canvas')
