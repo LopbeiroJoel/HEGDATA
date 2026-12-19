@@ -1,6 +1,6 @@
-import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=porteurs24a'
-import {attachLineup} from './lineup.js?v=porteurs24a'
-import {projectedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=porteurs24a'
+import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=xipasses25a'
+import {attachLineup} from './lineup.js?v=xipasses25a'
+import {projectedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=xipasses25a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -46,9 +46,9 @@ function render(){
  bindComparison(root,render)
  root.querySelector('footer button').onclick=()=>about.showModal()
  if(tab==='xi')attachLineup(root.querySelector('.hd-report'),data,{
-   side:xiSecond?number:team,index:xiSecond?view:number,number:xiSecond?location.hash.split('/')[4]:view,second:xiSecond,
+   glyph:passGlyph,showPasses:location.hash.endsWith('/passes'),side:xiSecond?number:team,index:xiSecond?view:number,number:xiSecond?location.hash.split('/')[4]:view,second:xiSecond,
    link:(t,n,i)=>'#joueur/'+t+'/'+n+(xiSecond?'/seconde/':'/passes/')+(i>0&&i<4?i:0),
-   route:(t,i,n)=>history.replaceState(null,'',(xiSecond?'#xi/seconde/':'#xi/')+t+'/'+i+(n?'/'+n:''))})
+   route:(t,i,n,passes)=>history.replaceState(null,'',(xiSecond?'#xi/seconde/':'#xi/')+t+'/'+i+(n||passes?'/'+n:'')+(passes?'/passes':''))})
  else if(recap||homeSecond)attachBalance(root.querySelector('.hd-report'),data,homeSecond?'reprise':team,filters)
  else if(second&&(detail||page==='joueurs'))attachSecondSquad(root.querySelector('.hd-report'),data,detail?team:number,detail?number:null,detail?location.hash.split('/')[4]:view)
  else attachReport(root.querySelector('.hd-report'),data,tab,filters)
@@ -57,7 +57,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=porteurs24a')
+   const r=await fetch('./match.json?v=xipasses25a')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data

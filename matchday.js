@@ -117,7 +117,7 @@ function collectivePitch(d,idx,scope,r){
  <div class="hd-key"><span>${scope?'← Sierentz attaque':'Hégenheim attaque →'}</span>${r.count?'<span>Faible <i></i> Forte</span>':''}</div>
  <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note}</p></div></section>`
 }
-function passGlyph(row,index,side,chosen){
+export function passGlyph(row,index,side,chosen){
  const [,ok,x,y,xx,yy]=row
  const sx=2.5+x*1.05,sy=1.5+y*.67,dx=(xx-x)*1.05,dy=(yy-y)*.67
  const length=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI
@@ -414,7 +414,7 @@ function drawSpatial(host,d,idx){
    const flip=d.second?1-side:side
    const dir=flip?'← '+club+' attaque':club+' attaque →'
    const xi=box.querySelector('[data-go-xi]')
-   xi.href=(d.second?d.xiSecondPath||'#xi/seconde':d.xiFirstPath||'#xi')+'/'+side+'/'+idx+(num&&metric.count?'/'+num:'')
+   xi.href=(d.second?d.xiSecondPath||'#xi/seconde':d.xiFirstPath||'#xi')+'/'+side+'/'+idx+(mode==='passes'?'/'+num+'/passes':num&&metric.count?'/'+num:'')
    if(mode==='heat'){
      const key=metric.count===1?'Une seule position observée.':metric.count?fr(metric.count)+' positions'+(num?' attribuées à ce joueur.':' observées, y compris les joueurs sans numéro lisible.'):'Aucune position attribuée sur cet intervalle.'
      plot.innerHTML=head+playingField(club+' · '+key,metric.count?'':'Aucun appui identifié',null,true)+territory(metric,flip)+

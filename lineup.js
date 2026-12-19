@@ -49,8 +49,39 @@ const xiSpan=i=>i===0?'1re mi-temps':i===1?'0–15 min':i===2?'15–30 min':i===
   (i-4)*5+' – '+(i===13?'48:21':(i-3)*5+' min')
 const xiEscape=s=>String(s??'').replace(/[<>&"']/g,t=>'&#'+t.charCodeAt(0)+';')
 
+// La carte du XI utilise les mêmes actions que les fiches. Les bornes sont
+// relatives à chaque période, y compris les cinq dernières minutes et le temps ajouté.
+function xiPasses(period,team,idx,second) {
+ const range=idx<4?period.periods[idx]:{from:300*(idx-4),to:Math.min(300*(idx-3),period.periods[0].to)}
+ const inside=t=>t>=range.from&&t<range.to
+ const arrows=period.passArrows[0][team].filter(a=>inside(a[8]))
+ const starts=[],counts=new Map()
+ let total=0
+ for(const [i,row] of period.departures.entries()){
+   const [time,c,n,ok,kind]=row
+   if(c!==team||!inside(time))continue
+   total++
+   counts.set(n,(counts.get(n)||0)+1)
+   const xy=period.origins?.[i]??(second?[]:row.slice(5))
+   if(xy.length===2)starts.push([n,time,...xy])
+   // La première période sans projection stocke ses gestes additionnels dans le registre.
+   if(!period.origins&&!second&&xy.length===4&&!arrows.some(a=>a[8]===time&&a[0]===n))
+     arrows.push([n,ok,...xy,0,0,time,kind])
+ }
+ return {total,counts,starts,arrows:arrows.sort((a,b)=>a[8]-b[8])}
+}
+function xiLayer(arrows,starts,chosen,team,second,glyph){
+ const offset=second?2700:0
+ const flip=second?1-team:team
+ // Les fiches ont un cadre 110 × 70. Son rectangle de jeu est ramené aux lignes du XI.
+ const paths=arrows.map((row,i)=>glyph([...row.slice(0,8),row[8]+offset,row[9]||0],i,flip,chosen))
+ if(chosen!==null)paths.push(...paths.splice(chosen,1))
+ const points=chosen===null?starts.map(([n,t,x,y])=>`<circle class="xi-origin" cx="${20+x*10.5}" cy="${20+y*6.8}" r="8" fill="none" stroke="white" stroke-width="3"><title>${xiClock(offset+t)} · Départ seul</title></circle>`).join(''):''
+ return `<g class="xi-paths" transform="translate(20 20) scale(10 ${6.8/.67}) translate(-2.5 -1.5)">${paths.join('')}</g>${points}`
+}
+
 // Seules les pastilles de dossard peuvent être décalées. Le point d'attache reste à sa vraie coordonnée.
-function placeNumbers(pitch,rows,label,pick,profiles) {
+function placeNumbers(pitch,rows,label,pick,profiles,layer) {
  const W=pitch.clientWidth,H=pitch.clientHeight
  if(!W||!H)return
  const vertical=H>W
@@ -84,14 +115,16 @@ function placeNumbers(pitch,rows,label,pick,profiles) {
  const details=n=>profiles?.find(q=>q[0]===n)
  const cloud=(details(pick)?.[5]||[]).map(([x,y,duration])=>`<circle cx="${20+10.5*x}" cy="${20+6.8*y}" r="${4+Math.min(7,Math.sqrt(duration)*2)}" fill="#ffdf72" fill-opacity=".72" stroke="#573e15" stroke-width="1"/>`).join('')
  const focused=pitch.contains(document.activeElement)?document.activeElement.dataset.xiNumber:null
- pitch.innerHTML=`<svg viewBox="${ground}" preserveAspectRatio="none" aria-hidden="true"><g transform="${transform}">${xiGrass}<g class="xi-cloud">${cloud}</g></g></svg>
+ pitch.innerHTML=`<svg viewBox="${ground}" preserveAspectRatio="none" aria-hidden="true"><g transform="${transform}">${xiGrass}${layer||`<g class="xi-cloud">${cloud}</g>`}</g></svg>
  <svg aria-hidden="true">${tracers}</svg>
  ${badges.map(({x,y,pt})=>`<button type="button" class="xi-badge" data-readings="${pt.count}" data-limited="${details(pt.n)?.[1]===1}" data-inferred="${details(pt.n)?.[3][0]===0}" data-xi-number="${pt.n}" aria-label="${label(pt.n)}, temps observé ${xiTime(pt.us)}" title="${label(pt.n)}" aria-pressed="${pick===pt.n}" style="left:${x}px;top:${y}px;--size:${radius*2}px">${pt.n}</button>`).join('')}
- ${spots.length?'':'<p>Aucun joueur identifié dans cet intervalle</p>'}`
+ ${spots.length||layer?'':'<p>Aucun joueur identifié dans cet intervalle</p>'}`
  if(focused)pitch.querySelector('[data-xi-number="'+focused+'"]')?.focus({preventScroll:true})
 }
-export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=false,firstPath='#xi',secondPath='#xi/seconde'} ={}) {
+export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=false,glyph,showPasses=false,firstPath='#xi',secondPath='#xi/seconde'} ={}) {
  const period=second?d.afterBreak:d
+ const available=!!(glyph&&period.passArrows&&period.departures)
+ let passing=available&&showPasses,auto=!showPasses,chosen=null,hideBadges=false
  const span=i=>second?(i===0?'2e mi-temps':i===1?'45–60 min':i===2?'60–75 min':i===3?'75 min à la fin':(45+(i-4)*5)+' – '+(i===13?'94:08':45+(i-3)*5+' min')):xiSpan(i)
  let team=+side===1?1:0,idx=Number.isInteger(+index)&&period.lineup[+index]?+index:0,pick=+number,bench=false,regular=false
  const name=n=>xiEscape(d.firstNames[team]?.[n]||'')
@@ -106,14 +139,22 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    watcher?.disconnect()
    const rows=period.lineup[idx][team]
    const starters=rows.filter(r=>r[1]!==2),subs=rows.filter(r=>r[1]===2)
-   const eligible=r=>!regular||period.profiles?.[idx]?.[team].find(p=>p[0]===r[0])?.[1]>=2
+   const eligible=r=>passing||!regular||period.profiles?.[idx]?.[team].find(p=>p[0]===r[0])?.[1]>=2
    const visible=rows.filter(r=>r[2]>0&&(r[1]!==2||bench)&&eligible(r))
-   const selected=visible.find(r=>r[0]===pick)
+   const map=available?xiPasses(period,team,idx,second):null
+   const selected=(passing?rows:visible).find(r=>r[0]===pick)
    if(!selected)pick=0
+   const byNumber=a=>!pick||a[0]===pick
+   const arrows=map?.arrows.filter(byNumber)||[]
+   const starts=map?.starts.filter(byNumber)||[]
+   const count=pick?map?.counts.get(pick)||0:map?.total||0
+   const offset=second?2700:0
+   const layer=passing?xiLayer(arrows,starts,chosen,team,second,glyph):''
    function row(r){
      const n=r[0]
-     const attrs=r[2]&&eligible(r)?`data-xi-number="${n}" aria-pressed="${n===pick}"`:'disabled'
-     return `<li><button type="button" ${attrs}>${badge(r)}<strong>${title(r)}</strong><span>${r[2]||'—'}</span><span>${r[2]?observed(r):'—'}</span></button><a aria-label="Fiche · ${label(n)}" href="${url(n)}"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></a></li>`
+     const attrs=passing||r[2]&&eligible(r)?`data-xi-number="${n}" aria-pressed="${n===pick}"`:'disabled'
+     const cells=passing?`<span>${map.counts.get(n)||0}</span><span>${map.arrows.filter(a=>a[0]===n).length}</span>`:`<span>${r[2]||'—'}</span><span>${r[2]?observed(r):'—'}</span>`
+     return `<li><button type="button" ${attrs}>${badge(r)}<strong>${title(r)}</strong>${cells}</button><a aria-label="Fiche · ${label(n)}" href="${url(n)}"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></a></li>`
    }
    const fine=idx>=4
    const total=visible.reduce((sum,r)=>sum+r[2],0)
@@ -123,28 +164,39 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    const detail=summary?`${summary[1]===1?'Position ponctuelle':summary[1]+' séquences'} · ${summary[3][0]} relevés initiaux + ${selected[2]-summary[3][0]} estimés · ${xiTime(selected[3])}`:''
    const cta=selected?`${badge(selected)}<span><b>${title(selected)}</b><small>${detail||`${selected[2]} relevé${selected[2]>1?'s':''} · ${xiTime(selected[3])}`}</small></span><a href="${url(pick)}">Fiche du joueur →</a>`:
      `<span><b>${visible.length} joueur${visible.length===1?'':'s'} placé${visible.length===1?'':'s'} · ${total.toLocaleString('fr-FR')} relevé${total===1?'':'s'}</b><small>${profiles?`${extra.toLocaleString('fr-FR')} positions estimées · Tirets pour une seule séquence.`:second?'Courtes observations · les cercles en tirets indiquent un seul appui.':'Choisissez un numéro pour voir le détail.'}</small></span>`
-   host.innerHTML=`<div class="hd-filters xi-head"><div><h2>XI dynamique</h2><p>Positions moyennes · ${second?'Deuxième':'Première'} mi-temps</p></div>
-     <div class="hd-periods hd-halves" role="group" aria-label="Mi-temps du XI"><a href="${firstPath}/${team}/0" ${second?'':'aria-current="page"'}>1re mi-temps</a><a href="${secondPath}/${team}/0" ${second?'aria-current="page"':''}>2e mi-temps</a></div>
+   const modes=available?`<div class="xi-tools"><div class="hd-switch" role="group" aria-label="Carte du XI"><button type="button" data-xi-view="positions" aria-pressed="${!passing}">Positions</button><button type="button" data-xi-view="passes" aria-pressed="${passing}"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M3 13 15 3M7 3h8v8" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="3" cy="13" r="2" fill="currentColor"/></svg>Passes <b>${count}</b></button></div>
+     ${passing?`<select data-xi-player aria-label="Filtrer les passes par joueur"><option value="0">Toute l’équipe</option>${rows.map(r=>`<option value="${r[0]}" ${pick===r[0]?'selected':''}>${label(r[0])} (${map.counts.get(r[0])||0})</option>`).join('')}</select>`:auto?'<small>Sélectionnez un dossard pour voir ses passes.</small>':'<small>Choisissez un joueur, puis « Passes » pour voir ses tracés.</small>'}</div>`:''
+   const describe=a=>xiClock(offset+a[8])+' · '+(a[0]?label(a[0]):club(team))+' · '+['Manquée','Réussie','Issue inconnue'][a[1]]+(a[9]?' *':'')
+   const legend=passing?`<div class="xi-pass-key"><span>Réussie</span><span>Manquée</span><span>Issue inconnue</span>${starts.length?'<span>Départ seul</span>':''}</div>
+    ${arrows.length?`<select class="xi-trace" data-xi-trace aria-label="Isoler une passe par heure de départ"><option value="">Tous les tracés (${arrows.length})</option>${arrows.map((a,i)=>`<option value="${i}" ${chosen===i?'selected':''}>${describe(a)}</option>`).join('')}</select>`:''}`:''
+   const recap=`${arrows.length} flèche${arrows.length===1?'':'s'} sur ${count} passe${count===1?'':'s'}${starts.length?' · '+starts.length+' départ'+(starts.length>1?'s':'')+' sans arrivée':''}${count>arrows.length+starts.length?' · '+(count-arrows.length-starts.length)+' sans position':''}`
+   const passInfo=passing?`${selected?badge(selected):''}<span><b>${selected?title(selected):club(team)}</b><small>${count?recap:'Aucune passe attribuée sur cet intervalle.'}</small></span>${selected?`<a href="${url(pick)}">Fiche du joueur →</a>`:''}`:''
+   const tabsuffix=passing?'/'+pick+'/passes':''
+   host.innerHTML=`<div class="hd-filters xi-head"><div><h2>XI dynamique</h2><p>${passing?'Passes':'Positions moyennes'} · ${second?'Deuxième':'Première'} mi-temps</p></div>
+     <div class="hd-periods hd-halves" role="group" aria-label="Mi-temps du XI"><a href="${firstPath}/${team}/0${tabsuffix}" ${second?'':'aria-current="page"'}>1re mi-temps</a><a href="${secondPath}/${team}/0${tabsuffix}" ${second?'aria-current="page"':''}>2e mi-temps</a></div>
      <div role="group" aria-label="Intervalle de jeu" class="hd-periods">${(second?['Mi-temps','45–60 min','60–75 min','75 min à la fin']:['Mi-temps','0–15 min','15–30 min','30 à mi-temps']).map((t,i)=>`<button type="button" data-xi-period="${i}" aria-pressed="${i===idx}">${t}</button>`).join('')}</div></div>
    <div class="hd-columns xi-body" data-after="${second}" data-xi-team="${team}">
-    <section class="hd-box xi-map" aria-label="Positions moyennes">
+    <section class="hd-box xi-map" data-passing="${passing}" aria-label="${passing?'Passes':'Positions moyennes'}">
     <div class="xi-top"><div role="group" aria-label="Équipe" class="xi-clubs">${[0,1].map(i=>`<button type="button" data-xi-side="${i}" aria-pressed="${team===i}"><img width="24" height="24" src="${i?'./fcsk.png':'./fch.png'}" alt="">${club(i)}</button>`).join('')}</div>
     <span class="xi-sense">Attaque <b aria-hidden="true">${team!==Number(second)?'←':'→'}</b><span class="hd-reader">${team?'de Sierentz':'d’Hégenheim'}</span></span></div>
-    <div class="xi-pitch" role="group" aria-label="${club(team)} · ${span(idx)}"></div>
-    <div class="xi-focus" aria-live="polite">${cta}</div>
-    ${profiles&&(regular||profiles.some(p=>p[1]===1))?`<label class="xi-isolated"><input type="checkbox" data-regular ${regular?'checked':''}> Au moins deux séquences par joueur</label>`:''}
+    ${modes}
+    <div class="xi-pitch" data-hide-numbers="${passing&&hideBadges}" role="group" aria-label="${club(team)} · ${span(idx)}"></div>
+    ${legend}
+    <div class="xi-focus" aria-live="polite">${passInfo||cta}</div>
+    ${passing?'<label class="xi-isolated"><input type="checkbox" data-xi-hide '+(hideBadges?'checked':'')+'> Masquer les dossards</label>':''}
+    ${!passing&&profiles&&(regular||profiles.some(p=>p[1]===1))?`<label class="xi-isolated"><input type="checkbox" data-regular ${regular?'checked':''}> Au moins deux séquences par joueur</label>`:''}
     <div class="xi-time"><div><strong>Par 5 minutes</strong><span aria-live="polite">${span(idx)}</span></div>
     <div class="xi-slots" role="group" aria-label="Choisir cinq minutes">${Array.from({length:10},(_,i)=>`<button data-xi-period="${4+i}" type="button" title="${span(i+4)}" aria-label="${span(i+4)}" aria-pressed="${fine&&idx===i+4}">${(second?45:0)+i*5}′</button>`).join('')}</div></div>
     </section>
-    <section class="hd-box xi-list"><h3>${second?'Effectif et relevés':team?'Dossards identifiés':'Onze de départ'}</h3>
-    <div class="xi-key"><span>Joueur</span><span>Relevés</span><span>Temps observé</span></div>
+    <section class="hd-box xi-list"><h3>${passing?'Passes par joueur':second?'Effectif et relevés':team?'Dossards identifiés':'Onze de départ'}</h3>
+    <div class="xi-key"><span>Joueur</span>${passing?'<span>Passes</span><span>Flèches</span>':'<span>Relevés</span><span>Temps observé</span>'}</div>
     <ul>${starters.map(row).join('')}</ul>
     ${subs.length?`<button class="xi-toggle" type="button" data-xi-bench aria-expanded="${bench}"><span>Remplaçants (${subs.length})</span><b aria-hidden="true">${bench?'−':'+'}</b></button>${bench?`<ul>${subs.map(row).join('')}</ul><p class="hd-note">Sans position attribuée avant la pause. L’heure des changements reste incertaine.</p>`:''}`:
-    second?'<p class="hd-note">Un tiret indique qu’aucun appui n’a pu être rattaché à ce numéro pendant cet intervalle.</p>':'<p class="hd-note">Neuf dossards identifiés avant la pause. La composition de départ reste à confirmer.</p>'}
+    passing?'<p class="hd-note">Les passes sans arrivée localisée n’ont pas de flèche.</p>':second?'<p class="hd-note">Un tiret indique qu’aucun appui n’a pu être rattaché à ce numéro pendant cet intervalle.</p>':'<p class="hd-note">Neuf dossards identifiés avant la pause. La composition de départ reste à confirmer.</p>'}
     </section></div>
-    <p class="hd-note xi-method">${profiles?'Les cercles clairs indiquent une identité entièrement estimée. '+(fine?'':'Sélectionnez un dossard pour voir ses positions en jaune. '):''}Moyenne pondérée par le temps observé. Quand les numéros sont décalés, les points indiquent les moyennes exactes. ${second?'Le point indique la moyenne des appuis identifiés. Avec un seul relevé, il montre uniquement l’emplacement de cette action. Ce relevé partiel ne donne ni les temps de jeu, ni une composition certaine.':'Seuls les joueurs identifiés avant la pause sont placés.'} Une courte observation peut donner une image trompeuse du placement habituel.</p>`
+    <p class="hd-note xi-method">${passing?'Sélectionnez une flèche ou une heure pour isoler une passe. Les dossards indiquent les positions moyennes. Un astérisque signale un geste ou un dossard estimé.':`${profiles?'Les cercles clairs indiquent une identité entièrement estimée. '+(fine||auto?'':'Sélectionnez un dossard pour voir ses positions en jaune. '):''}Moyenne pondérée par le temps observé. Quand les numéros sont décalés, les points indiquent les moyennes exactes. ${second?'Le point indique la moyenne des appuis identifiés. Avec un seul relevé, il montre uniquement l’emplacement de cette action. Ce relevé partiel ne donne ni les temps de jeu, ni une composition certaine.':'Seuls les joueurs identifiés avant la pause sont placés.'} Une courte observation peut donner une image trompeuse du placement habituel.`}</p>`
    const field=host.querySelector('.xi-pitch')
-   const plot=()=>placeNumbers(field,visible,label,pick,profiles)
+   const plot=()=>placeNumbers(field,visible,label,pick,profiles,layer)
    plot()
    let w=field.clientWidth,h=field.clientHeight
    watcher=new ResizeObserver(()=>{
@@ -154,27 +206,53 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    watcher.observe(field)
    if(focus)host.querySelector(focus)?.focus({preventScroll:true})
  }
+ function sync(){route?.(team,idx,pick,passing)}
+ host.onchange=e=>{
+   if(e.target.matches('[data-xi-player]')){
+     pick=+e.target.value;chosen=null
+     draw('[data-xi-player]');sync()
+   }else if(e.target.matches('[data-xi-trace]')){
+     chosen=e.target.value===''?null:+e.target.value
+     draw('[data-xi-trace]')
+   }else if(e.target.matches('[data-xi-hide]')){
+     hideBadges=e.target.checked
+     host.querySelector('.xi-pitch').dataset.hideNumbers=String(hideBadges)
+   }
+ }
  host.onclick=e=>{
+   const vector=e.target.closest('.xi-paths [data-vector]')
+   if(vector){
+     const n=+vector.dataset.vector
+     chosen=chosen===n?null:n
+     draw()
+     return
+   }
    if(e.target.matches('[data-regular]')){
      regular=e.target.checked
      draw('[data-regular]')
-     route?.(team,idx,pick)
+     sync()
      return
    }
    const b=e.target.closest('button')
    if(!b)return
    const a=b.dataset
    let f
-   if(a.xiSide!==undefined){team=+a.xiSide;pick=0;bench=false;f='[data-xi-side="'+team+'"]'}
+   if(a.xiView!==undefined){
+     passing=a.xiView==='passes';auto=false
+     f='[data-xi-view="'+a.xiView+'"]'
+   }
+   else if(a.xiSide!==undefined){team=+a.xiSide;pick=0;bench=false;f='[data-xi-side="'+team+'"]'}
    else if(a.xiPeriod!==undefined){idx=+a.xiPeriod;f='[data-xi-period="'+idx+'"]'}
    else if(a.xiNumber!==undefined){
      pick=pick===+a.xiNumber?0:+a.xiNumber
+     if(auto&&available)passing=!!pick
      f=(b.closest('.xi-list')?'.xi-list ':'.xi-pitch ')+'[data-xi-number="'+a.xiNumber+'"]'
    }
    else if(a.xiBench!==undefined){bench=!bench;f='[data-xi-bench]'}
    else return
+   chosen=null
    draw(f)
-   route?.(team,idx,pick)
+   sync()
  }
  draw()
 }
