@@ -1,5 +1,5 @@
-import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=terrain2c'
-import {attachLineup} from './lineup.js?v=terrain2c'
+import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=terrain2d'
+import {attachLineup} from './lineup.js?v=terrain2d'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -53,7 +53,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=terrain2c')
+   const r=await fetch('./match.json?v=terrain2d')
    if(!r.ok)throw Error('match')
    data=await r.json()
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')

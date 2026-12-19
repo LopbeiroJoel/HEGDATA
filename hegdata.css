@@ -804,3 +804,6 @@ body{container-type:inline-size}
 @media(max-width:520px){.mt-terrain .hd-actions button{flex:1 0 40%}.mt-terrain .hd-map-teams,.mt-pickers .hd-switch{width:100%}.mt-pickers button{flex:1}.mt-links li{font-size:12px;gap:6px}.mt-links a{overflow-wrap:anywhere;max-width:38%}.xi-head .hd-periods{max-width:100%}}
 
 .xi-body[data-after="true"] .xi-badge[data-readings="1"]{border-style:dashed;background:#223a38;color:white}
+.mt-jump{display:block;color:inherit;font:inherit;width:100%;border:0;background:transparent;padding:7px 0;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.mt-jump:hover,.mt-jump:focus-visible{color:#bb1232}
+.mt-terrain .hd-field:focus-visible{outline:2px solid #127456;outline-offset:3px}

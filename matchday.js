@@ -315,7 +315,7 @@ function shotTable(d,idx){
 function uncertainShots(){
  return '<details class="ft-check"><summary>Deux actions exclues des totaux</summary><p>50:04 · Ballon sur le poteau dans un duel. Le dernier contact est masqué.</p><p>50:42 · Tête possible d’Elias devant un défenseur. Le gardien capte le ballon.</p></details>'
 }
-function logbook(d,idx){
+function logbook(d,idx,canPlot=false){
  const {from,to}=d.periods[idx]
  const rows=d.departures.filter(([s])=>s>=from&&s<to)
  const receiver=r=>d.second?r[5]:d.receivers?.[d.departures.indexOf(r)]||0
@@ -331,11 +331,12 @@ function logbook(d,idx){
     const [time,club,player,issue,status]=fmt(r)
     const dest=receiver(r)
     const link=n=>`<a href="${playerPath(d,r[1],n,idx)}">${identity(r[1],n)}</a>`
-    return `<li><time>${time}</time>${crest(r[1])}<span class="hd-reader">${club}</span><div>${r[2]?link(r[2]):player}${r[4]?`<small>${status}</small>`:''}${dest?`<small>Vers ${link(dest)}</small>`:''}</div><span>${issue}</span></li>`
+    const stamp=canPlot?`<button type="button" class="mt-jump" data-origin="${d.departures.indexOf(r)}" aria-label="Voir sur le terrain à ${time}, ${club}"><time>${time}</time></button>`:`<time>${time}</time>`
+    return `<li>${stamp}${crest(r[1])}<span class="hd-reader">${club}</span><div>${r[2]?link(r[2]):player}${r[4]?`<small>${status}</small>`:''}${dest?`<small>Vers ${link(dest)}</small>`:''}</div><span>${issue}</span></li>`
   }).join('')
   return `<details><summary>${periodClock(d,b.from)} – ${periodClock(d,Math.round(b.to))} <small>${group.length?group.length+' départ'+(group.length>1?'s':''):'Non renseigné'}</small></summary>${items?'<ol>'+items+'</ol>':'<p class="hd-note">Aucun départ documenté sur cet intervalle.</p>'}</details>`
  }).join('')
- return `<section class="hd-box hd-register"><h2>Départs de passe</h2><p class="hd-note">${base} passes relevées${chart?' et '+chart+' départs probables':''}. Les gestes sans numéro restent dans la liste. Ouvrez une tranche pour voir les horaires.</p>${list}<a class="hd-download" download="HEGDATA-passes-MT${d.second?2:1}-${idx}.csv" href="data:text/csv;charset=utf-8,%EF%BB%BF${encodeURIComponent(csv)}">Télécharger le relevé CSV ↓</a></section>`
+ return `<section class="hd-box hd-register"><h2>Départs de passe</h2><p class="hd-note">${base} passes relevées${chart?' et '+chart+' départs probables':''}. Les gestes sans numéro restent dans la liste. ${canPlot?'Sélectionnez un horaire pour situer la passe sur le terrain.':'Ouvrez une tranche pour voir les horaires.'}</p>${list}<a class="hd-download" download="HEGDATA-passes-MT${d.second?2:1}-${idx}.csv" href="data:text/csv;charset=utf-8,%EF%BB%BF${encodeURIComponent(csv)}">Télécharger le relevé CSV ↓</a></section>`
 }
 // Les cartes de reprise gardent les coordonnées caméra. Seul le sens du jeu est inversé.
 function spatialPanel(d,idx,side=0,number=0){
@@ -347,7 +348,7 @@ function spatialPanel(d,idx,side=0,number=0){
 function drawSpatial(host,d,idx){
  const box=host.querySelector('[data-spatial]')
  if(!box)return
- let side=+box.dataset.club,num=+box.dataset.number,filter=0,index=null,points=false
+ let side=+box.dataset.club,num=+box.dataset.number,filter=0,index=null,points=false,origin=null
  let mode=num&&!d.passArrows[idx][side].some(r=>r[0]===num)&&d.individual[idx][side].some(p=>p.number===num&&p.count)?'heat':'passes'
  const plot=box.querySelector('[data-plot]')
  const render=()=>{
@@ -358,7 +359,7 @@ function drawSpatial(host,d,idx){
    const xi=box.querySelector('[data-go-xi]')
    xi.href=(d.xiSecondPath||'#xi/seconde')+'/'+side+'/'+idx+(num&&metric.count?'/'+num:'')
    if(mode==='heat'){
-     const key=metric.count?fr(metric.count)+' positions'+(num?' attribuées à ce joueur.':' observées, y compris les joueurs sans numéro lisible.'):'Aucune position attribuée sur cet intervalle.'
+     const key=metric.count===1?'Une seule position observée.':metric.count?fr(metric.count)+' positions'+(num?' attribuées à ce joueur.':' observées, y compris les joueurs sans numéro lisible.'):'Aucune position attribuée sur cet intervalle.'
      plot.innerHTML=head+playingField(club+' · '+key,metric.count?'':'Aucun appui identifié',null,true)+territory(metric,1-side)+
        `<div class="hd-key"><span>${dir}</span>${metric.count>=10?num?'<button type="button" class="hd-map-mode" data-density>'+(points?'Voir la densité':'Points seuls')+'</button>':'<span>Faible <i></i> Forte</span>':''}</div>
        <div class="hd-coverage"><p class="hd-note">${key} ${num?'Ces séquences courtes ne décrivent pas le poste habituel.':'La caméra suit le jeu. Les zones hors champ ne sont pas mesurées.'}</p></div>`
@@ -372,24 +373,41 @@ function drawSpatial(host,d,idx){
      return `<button type="button" data-result="${k}" aria-pressed="${filter===k}" ${k&&!n?'disabled':''}>${l} <b>${n}</b></button>`
    }).join('')
    const missing=d.departures.filter(([s,c,n],j)=>p.from<=s&&s<p.to&&c===side&&(!num||n===num)&&d.origins[j].length===2)
-   const starts=missing.map(r=>{const [x,y]=d.origins[d.departures.indexOf(r)];return `<circle fill="none" stroke="#fff" stroke-width=".34" r=".86" cx="${2.5+x*1.05}" cy="${1.5+y*.67}"><title>${periodClock(d,r[0])} · Départ seul</title></circle>`}).join('')
+   const starts=missing.filter(r=>!origin||r===origin).map(r=>{const [x,y]=d.origins[d.departures.indexOf(r)];return `<circle fill="none" stroke="#fff" stroke-width=".34" r=".86" cx="${2.5+x*1.05}" cy="${1.5+y*.67}"><title>${periodClock(d,r[0])} · Départ seul</title></circle>`}).join('')
    const name=a=>a[0]?playerLabel(d,side,a[0]):!side&&a[8]===d.keeperAt?'Gardien d’Hégenheim':club
    const desc=a=>name(a)+' · '+passDescription([...a.slice(0,8),2700+a[8]],1-side)
    const arrows=entries.slice().sort((x,y)=>Number(x[1]===index)-Number(y[1]===index)).map(([a,i])=>passGlyph([...a.slice(0,8),2700+a[8]],i,1-side,index)).join('')
    const dates=entries.map(([a,i])=>`<button type="button" data-time-index="${i}" aria-label="${desc(a)}" title="${desc(a)}" aria-pressed="${i===index}"><i class="outcome-${a[1]}"></i>${periodClock(d,a[8])}</button>`).join('')
    const msg=entries.length||!filter&&missing.length?'':'Aucun trajet attribué sur cet intervalle'
-   const caption=index===null?all.length+' trajets sur '+(all.length+missing.length)+' départs relevés.':desc(all[index])+'.'
+   const total=all.length+missing.length
+   const caption=origin?periodClock(d,origin[0])+' · '+(origin[2]?playerLabel(d,side,origin[2]):club)+' · Arrivée non localisée.':
+     index!==null?desc(all[index])+'.':total?all.length+(all.length===1?' trajet sur ':' trajets sur ')+total+(total===1?' départ relevé.':' départs relevés.'):'Aucun départ attribué sur cet intervalle.'
    plot.innerHTML=head+`<div class="hd-actions" role="group" aria-label="Résultat des passes">${filters}</div>`+
-      playingField(club+', '+entries.length+' trajectoires',msg,arrows+(!filter&&index===null?starts:''),true)+
-      `<div class="hd-key"><span>${dir}</span>${index===null?'':'<button type="button" data-clear>Tout voir</button>'}</div>
+      playingField(club+', '+entries.length+' trajectoires',msg,origin?starts:arrows+(!filter&&index===null?starts:''),true)+
+      `<div class="hd-key"><span>${dir}</span>${index===null&&!origin?'':'<button type="button" data-clear>Tout voir</button>'}</div>
       <p class="hd-note mt-key">Trait plein · réussie &nbsp; / &nbsp; Tirets · manquée &nbsp; / &nbsp; Points · issue inconnue</p>
       <div class="hd-clock-list" role="group" aria-label="Heures de départ">${dates}</div>
       <div class="hd-coverage"><p class="hd-note" aria-live="polite">${caption} ${!filter&&missing.length&&index===null?'Cercle blanc · départ seul, arrivée masquée. ':''}Positions estimées sur la vidéo.</p></div>`
+ }
+ const register=host.querySelector('.hd-register')
+ if(register&&!num)register.onclick=e=>{
+   const hit=e.target.closest('button[data-origin]')
+   if(!hit)return
+   const j=+hit.dataset.origin,r=d.departures[j],period=d.periods[idx]
+   side=r[1];mode='passes';filter=0
+   origin=d.origins[j].length===2?r:null
+   index=origin?null:d.departures.slice(0,j).filter(([t,c],i)=>c===side&&t>=period.from&&t<period.to&&d.origins[i].length===4).length
+   render()
+   const field=plot.querySelector('.hd-field')
+   field.tabIndex=-1
+   field.focus({preventScroll:true})
+   field.scrollIntoView({block:'center'})
  }
  box.onclick=e=>{
    const hit=e.target.closest('button,[data-vector]')
    if(!hit)return
    const a=hit.dataset
+   origin=null
    if(a.vector!=null||a.timeIndex!=null){const i=+(a.vector??a.timeIndex);index=index===i?null:i}
    else if(a.density!=null)points=!points
    else{
@@ -434,7 +452,7 @@ function detailed(d,idx){
  const actors=block('Échanges entre joueurs',[
    ['Passeurs différents','passers'],['Passes avec auteur connu','namedPasses'],['Réceptions attribuées','namedReceivers'],['Deux joueurs identifiés','linked'],['Liaisons distinctes','pairs']
  ],'Une liaison est comptée une fois par sens de passe. Un dossard non identifié reste au collectif.')
- return `<div class="hd-stack">${overall}${shots}${shotTable(d,idx)}${attack}${defence}${logbook(d,idx)}</div><div class="hd-stack">${d.second?spatialPanel(d,idx):''}${passing}${spaces}${actors}${pairTable(d,idx)}${intervals(d,idx)}${d.second?secondLeaders(d,idx):''}
+ return `<div class="hd-stack">${overall}${shots}${shotTable(d,idx)}${attack}${defence}${logbook(d,idx,!!d.second)}</div><div class="hd-stack">${d.second?spatialPanel(d,idx):''}${passing}${spaces}${actors}${pairTable(d,idx)}${intervals(d,idx)}${d.second?secondLeaders(d,idx):''}
  <details class="hd-box hd-missing"><summary>Données non mesurées</summary><p class="hd-note">${d.second?'Les cartes incluent uniquement les relevés situables. ':''}Possession, xG, grosses occasions, duels, tacles, fautes, cartons, hors-jeu, corners, courses et distances n’ont pas de relevé fiable pour cette période.</p></details></div>`
 }
 
