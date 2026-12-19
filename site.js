@@ -1,6 +1,6 @@
-import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=xipasses25a'
-import {attachLineup} from './lineup.js?v=xipasses25a'
-import {projectedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=xipasses25a'
+import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=placement26a'
+import {attachLineup,attachPlacement} from './lineup.js?v=placement26a'
+import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=placement26a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -14,7 +14,8 @@ const filters={onMap(byTeam,team){
 }}
 let data,initial
 function render(){
- data=useEstimates()?projectedView(initial):initial
+ const wide=/^#(?:joueurs?|placement|stats\/joueurs)(?:\/|$)/.test(location.hash)
+ data=wide?volumeView(initial):useEstimates()?projectedView(initial):initial
  if(location.hash==='#main'){root.focus();return}
  const [page,team,number,view]=location.hash.slice(1).split('/')
  const xiSecond=page==='xi'&&team==='seconde'
@@ -33,19 +34,21 @@ function render(){
  filters.passing=!!data.passArrows&&(!detail||view!=='presence')
  if(page==='joueurs')filters.compare=false
  const recap=page==='stats'&&data.afterBreak
- const foot=recap&&(!team||team==='joueurs')?'Match · 48:21 et 49:08':homeSecond||xiSecond||second||recap&&team==='seconde'?'2e mi-temps · 45:00 – 94:08':'1re mi-temps · 00:00 – 48:21'
- const tab=detail?'joueur':['stats','joueurs','xi'].includes(page)?page:'match'
+ const foot=page==='placement'||recap&&(!team||team==='joueurs')?'Match · 48:21 et 49:08':homeSecond||xiSecond||second||recap&&team==='seconde'?'2e mi-temps · 45:00 – 94:08':'1re mi-temps · 00:00 – 48:21'
+ const tab=detail?'joueur':['stats','joueurs','xi','placement'].includes(page)?page:'match'
  for(const a of document.querySelectorAll('nav a')){
+   if(a.hash.split('/')[0]==='#placement')a.href=detail?'#placement/'+team+'/'+number+'/0':'#placement'
    if(a.hash.split('/')[0]==='#xi')a.href=homeSecond||xiSecond||second||recap&&team==='seconde'?'#xi/seconde':'#xi'
    if(a.hash.split('/')[0]==='#'+(detail?'joueurs':tab))a.setAttribute('aria-current','page')
    else a.removeAttribute('aria-current')
  }
- document.title='HEGDATA · '+({xi:'XI dynamique · ',stats:'Statistiques · ',joueurs:'Joueurs · ',joueur:'N° '+number+' · '}[tab]||'')+'FC Hégenheim – FC Sierentz Kappelen'
- root.innerHTML='<h1 class="hd-reader">FC Hégenheim – FC Sierentz Kappelen</h1>'+fixtureHero(data)+comparisonSwitch(!!data.assisted)+summary()+
+ document.title='HEGDATA · '+({placement:'Placement pendant le match · ',xi:'XI dynamique · ',stats:'Statistiques · ',joueurs:'Joueurs · ',joueur:'N° '+number+' · '}[tab]||'')+'FC Hégenheim – FC Sierentz Kappelen'
+ root.innerHTML='<h1 class="hd-reader">FC Hégenheim – FC Sierentz Kappelen</h1>'+fixtureHero(data)+(wide?'<div class="pl-basis">Estimation large</div>':comparisonSwitch(!!data.assisted))+summary()+
   '<footer class="hd-footer"><span>FC Hégenheim · '+foot+'</span><button>Lire la méthode</button></footer>'
  bindComparison(root,render)
  root.querySelector('footer button').onclick=()=>about.showModal()
- if(tab==='xi')attachLineup(root.querySelector('.hd-report'),data,{
+ if(tab==='placement')attachPlacement(root.querySelector('.hd-report'),data,{side:team,number,range:view})
+ else if(tab==='xi')attachLineup(root.querySelector('.hd-report'),data,{
    glyph:passGlyph,showPasses:location.hash.endsWith('/passes'),side:xiSecond?number:team,index:xiSecond?view:number,number:xiSecond?location.hash.split('/')[4]:view,second:xiSecond,
    link:(t,n,i)=>'#joueur/'+t+'/'+n+(xiSecond?'/seconde/':'/passes/')+(i>0&&i<4?i:0),
    route:(t,i,n,passes)=>history.replaceState(null,'',(xiSecond?'#xi/seconde/':'#xi/')+t+'/'+i+(n||passes?'/'+n:'')+(passes?'/passes':''))})
@@ -57,7 +60,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=xipasses25a')
+   const r=await fetch('./match.json?v=placement26a')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data

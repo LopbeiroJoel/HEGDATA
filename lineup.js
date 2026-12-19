@@ -183,6 +183,7 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
     <div class="xi-pitch" data-hide-numbers="${passing&&hideBadges}" role="group" aria-label="${club(team)} · ${span(idx)}"></div>
     ${legend}
     <div class="xi-focus" aria-live="polite">${passInfo||cta}</div>
+    ${profiles?`<a class="pl-open" href="#placement/${team}/${pick}/0">Placement pendant le match →</a>`:''}
     ${passing?'<label class="xi-isolated"><input type="checkbox" data-xi-hide '+(hideBadges?'checked':'')+'> Masquer les dossards</label>':''}
     ${!passing&&profiles&&(regular||profiles.some(p=>p[1]===1))?`<label class="xi-isolated"><input type="checkbox" data-regular ${regular?'checked':''}> Au moins deux séquences par joueur</label>`:''}
     <div class="xi-time"><div><strong>Par 5 minutes</strong><span aria-live="polite">${span(idx)}</span></div>
@@ -254,5 +255,76 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    draw(f)
    sync()
  }
+ draw()
+}
+
+// Aligner les deux sens d’attaque avant de comparer les positions d’un joueur.
+export function attachPlacement(host,d,{side,number,range}={}){
+ const halves=[d,d.afterBreak]
+ let team=+side===1?1:0,player=Number(number),view=/^[0-8]$/.test(range)?+range:0
+ const periods=['Match','1re mi-temps','2e mi-temps','0–15′','15–30′','30′–pause','45–60′','60–75′','75′–fin']
+ const name=n=>xiEscape(d.firstNames[team]?.[n]||'N° '+n)
+ const club=c=>c?'Sierentz':'Hégenheim'
+ function draw(focus){
+  const numbers=[...new Set(halves.flatMap(h=>h.lineup[0][team].map(r=>r[0])))].sort((a,b)=>a-b)
+  const row=(h,n,i=0)=>halves[h].lineup[i][team].find(r=>r[0]===n)
+  const readings=(h,n,i=0)=>row(h,n,i)?.[2]||0
+  if(!numbers.includes(player))player=numbers.reduce((best,n)=>readings(0,n)+readings(1,n)>readings(0,best)+readings(1,best)?n:best)
+  const selected=view===0?[0,1]:[view<3?view-1:+(view>=6)]
+  const slot=view<3?0:1+(view-3)%3
+  const rotate=(h,x,y)=>team===h?[x,y]:[100-x,100-y]
+  const thirds=[0,0,0]
+  let count=0,estimates=0,us=0,sx=0,sy=0
+  const dots=selected.map(h=>{
+    const r=row(h,player,slot)
+    if(!r?.[2])return ''
+    const profile=halves[h].profiles[slot][team].find(p=>p[0]===player)
+    const [x,y]=rotate(h,r[4],r[5])
+    count+=r[2];estimates+=r[2]-profile[3][0];us+=r[3];sx+=r[3]*x;sy+=r[3]*y
+    return profile[5].map(([u,v,s])=>{
+      const [a,b]=rotate(h,u,v)
+      thirds[Math.min(2,Math.floor(a*.03))]+=s
+      return `<circle class="pl-dot pl-h${h}" cx="${20+a*10.5}" cy="${20+b*6.8}" r="${5+Math.min(7,Math.sqrt(s)*2.5)}"><title>${periods[h+1]} · ${xiTime(s*1e6)}</title></circle>`
+    }).join('')
+  }).join('')
+  const mean=us?`<g transform="translate(${20+sx/us*10.5} ${20+sy/us*6.8})"><circle r="19" fill="#132632" stroke="#fff" stroke-width="4"/><circle r="5" fill="#fff"/></g>`:''
+  const controls=(items,cls)=>`<div class="${cls}" role="group" aria-label="${items[0]?'Tranche de jeu':'Période'}">${items.map(i=>`<button type="button" data-pl-time="${i}" aria-pressed="${view===i}">${periods[i]}</button>`).join('')}</div>`
+  const roster=n=>`<button type="button" data-pl-number="${n}" aria-pressed="${n===player}"><b class="xi-small">${n}</b><strong>${name(n)}</strong>${[0,1].map(h=>`<span>${readings(h,n)||'—'}</span>`).join('')}</button>`
+  const sum=thirds.reduce((a,b)=>a+b,0)
+  host.innerHTML=`<div class="hd-filters xi-head"><div><h2>Placement pendant le match</h2><p>Positions individuelles · ${periods[view]}</p></div>${controls([0,1,2],'hd-periods pl-halves')}</div>
+  <div class="hd-columns xi-body pl-layout" data-xi-team="${team}">
+   <section class="hd-box xi-map pl-map">
+    <div class="xi-top"><div class="xi-clubs" role="group" aria-label="Équipe">${[0,1].map(c=>`<button type="button" data-pl-club="${c}" aria-pressed="${team===c}"><img width="24" height="24" alt="" src="${c?'./fcsk.png':'./fch.png'}">${club(c)}</button>`).join('')}</div><span class="xi-sense">Attaque <b aria-hidden="true">→</b></span></div>
+    <div class="pl-title"><select aria-label="Joueur" data-pl-select>${numbers.map(n=>`<option value="${n}" ${n===player?'selected':''}>${team?name(n):name(n)+' · N° '+n}</option>`).join('')}</select>
+    <span aria-live="polite">${count.toLocaleString('fr-FR')} relevé${count===1?'':'s'}${count?' · '+xiTime(us)+' de présence observée':''}</span></div>
+    <div class="xi-pitch pl-pitch" role="img" aria-label="${name(player)}, ${periods[view]}, ${count} relevés. Sens d’attaque commun.">
+     <svg viewBox="0 0 1090 720" aria-hidden="true">${xiGrass}<g stroke="white" opacity=".34" stroke-width="2" stroke-dasharray="7 8"><path d="M370 20V700M720 20V700"/></g>${dots}${mean}</svg>
+     ${count?'':'<p>Aucune position relevée pour ce joueur sur cet intervalle.</p>'}
+    </div>
+    <div class="pl-key">${selected.map(h=>`<span class="pl-h${h}">${periods[h+1]} · ${readings(h,player,slot)}</span>`).join('')}<span>Moyenne</span></div>
+    ${controls([3,4,5,6,7,8],'pl-slots')}
+    ${count?`<div class="pl-zones">${thirds.map((v,i)=>`<div>${['Défense','Milieu','Attaque'][i]}<b>${Math.round(100*v/sum)} %</b><i style="width:${100*v/sum}%"></i></div>`).join('')}</div>`:''}
+    <p class="hd-note">${count?estimates+' relevés avec dossard estimé. ':''}Les deux mi-temps sont orientées dans le même sens d’attaque. Les pourcentages répartissent le temps observé entre les trois tiers du terrain. Les passages hors champ restent inconnus.</p>
+   </section>
+   <section class="hd-box pl-list"><h3>Relevés par joueur</h3><div class="pl-keyrow"><span>Joueur</span><span>1re MT</span><span>2e MT</span></div>${numbers.map(roster).join('')}</section>
+  </div>`
+  if(focus)host.querySelector(focus)?.focus({preventScroll:true})
+ }
+ function update(focus){
+   draw(focus)
+   history.replaceState(null,'','#placement/'+team+'/'+player+'/'+view)
+ }
+ host.onclick=e=>{
+   const b=e.target.closest('button')
+   if(!b)return
+   if(b.hasAttribute('data-pl-club')){team=+b.dataset.plClub;player=0;update('[data-pl-club="'+team+'"]')}
+   else if(b.hasAttribute('data-pl-time')){view=+b.dataset.plTime;update('[data-pl-time="'+view+'"]')}
+   else if(b.hasAttribute('data-pl-number')){
+     player=+b.dataset.plNumber;update('[data-pl-number="'+player+'"]')
+     const pitch=host.querySelector('.pl-map')
+     if(pitch.getBoundingClientRect().bottom<0)pitch.scrollIntoView({block:'start'})
+   }
+ }
+ host.onchange=e=>{if(e.target.matches('[data-pl-select]')){player=+e.target.value;update('[data-pl-select]')}}
  draw()
 }
