@@ -1,4 +1,4 @@
-import {fixtureHero,summary,attachReport} from './matchday.js?v=traces19'
+import {fixtureHero,summary,attachReport} from './matchday.js?v=periode19c'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -25,14 +25,14 @@ function render(){
  }
  document.title='HEGDATA · '+({stats:'Statistiques · ',joueurs:'Joueurs · ',joueur:'N° '+filters.number+' · '}[tab]||'')+'FC Hégenheim – FC Sierentz Kappelen'
  root.innerHTML='<h1 class="hd-reader">FC Hégenheim – FC Sierentz Kappelen</h1>'+fixtureHero(data)+summary()+
-  '<footer class="hd-footer"><span>FC Hégenheim · Analyse partielle de la première mi-temps</span><button>Lire la méthode</button></footer>'
+  '<footer class="hd-footer"><span>FC Hégenheim · 1re mi-temps · 00:00 – 48:21</span><button>Lire la méthode</button></footer>'
  root.querySelector('footer button').onclick=()=>about.showModal()
  attachReport(root.querySelector('.hd-report'),data,tab,filters)
  window.scrollTo(0,0)
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=traces19')
+   const r=await fetch('./match.json?v=periode19c')
    if(!r.ok)throw Error('match')
    data=await r.json()
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')
