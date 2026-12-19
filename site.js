@@ -1,4 +1,4 @@
-import {fixtureHero,summary,attachReport} from './matchday.js?v=tribunes1'
+import {fixtureHero,summary,attachReport} from './matchday.js?v=terrain19'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -27,7 +27,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=tribunes1')
+   const r=await fetch('./match.json?v=terrain19')
    if(!r.ok)throw Error('match')
    data=await r.json()
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')
