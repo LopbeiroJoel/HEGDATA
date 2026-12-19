@@ -258,7 +258,7 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
  draw()
 }
 
-// Aligner les deux sens d’attaque avant de comparer les positions d’un joueur.
+// Comparer les périodes en conservant le repère du terrain.
 export function attachPlacement(host,d,{side,number,range}={}){
  const halves=[d,d.afterBreak]
  let team=+side===1?1:0,player=Number(number),view=/^[0-8]$/.test(range)?+range:0
@@ -272,39 +272,50 @@ export function attachPlacement(host,d,{side,number,range}={}){
   if(!numbers.includes(player))player=numbers.reduce((best,n)=>readings(0,n)+readings(1,n)>readings(0,best)+readings(1,best)?n:best)
   const selected=view===0?[0,1]:[view<3?view-1:+(view>=6)]
   const slot=view<3?0:1+(view-3)%3
-  const rotate=(h,x,y)=>team===h?[x,y]:[100-x,100-y]
-  const thirds=[0,0,0]
-  let count=0,estimates=0,us=0,sx=0,sy=0
-  const dots=selected.map(h=>{
+  let count=0,estimates=0,us=0
+  const boards=selected.map(h=>{
     const r=row(h,player,slot)
-    if(!r?.[2])return ''
     const profile=halves[h].profiles[slot][team].find(p=>p[0]===player)
-    const [x,y]=rotate(h,r[4],r[5])
-    count+=r[2];estimates+=r[2]-profile[3][0];us+=r[3];sx+=r[3]*x;sy+=r[3]*y
-    return profile[5].map(([u,v,s])=>{
-      const [a,b]=rotate(h,u,v)
-      thirds[Math.min(2,Math.floor(a*.03))]+=s
-      return `<circle class="pl-dot pl-h${h}" cx="${20+a*10.5}" cy="${20+b*6.8}" r="${5+Math.min(7,Math.sqrt(s)*2.5)}"><title>${periods[h+1]} · ${xiTime(s*1e6)}</title></circle>`
+    const n=r?.[2]||0, duration=r?.[3]||0
+    count+=n;us+=duration
+    if(n)estimates+=n-profile[3][0]
+    // Repère fixe de la caméra, identique au XI. Seuls les rôles des deux buts changent.
+    const right=team===h
+    const labels=right?['Défense','Milieu','Attaque']:['Attaque','Milieu','Défense']
+    const thirds=[0,0,0]
+    const dots=(n?profile[5]:[]).map(([x,y,s])=>{
+      thirds[Math.min(2,Math.floor(x*.03))]+=s
+      return `<circle class="pl-dot pl-h${h}" cx="${20+x*10.5}" cy="${20+y*6.8}" r="${7+Math.min(7,Math.sqrt(s)*2.5)}"><title>${periods[h+1]} · ${xiTime(s*1e6)}</title></circle>`
     }).join('')
+    const mean=n?`<g class="pl-mean" transform="translate(${20+r[4]*10.5} ${20+r[5]*6.8})"><circle r="21" fill="#132632" stroke="#fff" stroke-width="4"/><circle r="6" fill="#fff"/></g>`:''
+    const total=thirds.reduce((a,b)=>a+b,0)
+    const shares=total?thirds.map(v=>v*100/total):[]
+    const pct=shares.map(Math.floor)
+    const order=[0,1,2].sort((a,b)=>(shares[b]-pct[b])-(shares[a]-pct[a]))
+    if(total)for(let k=0,left=100-pct.reduce((a,b)=>a+b,0);k<left;k++)pct[order[k]]++
+    const direction=right?'vers la droite':'vers la gauche'
+    return `<section class="pl-board pl-h${h}" data-pl-half="${h}">
+      <div class="pl-caption"><strong>${periods[h+1]}</strong><span aria-label="Attaque ${direction}">${right?'Attaque →':'← Attaque'}</span></div>
+      <div class="xi-pitch pl-pitch" role="img" aria-label="${name(player)}, ${periods[h+1]}, ${n} relevés. ${club(team)} attaque ${direction}.">
+       <svg viewBox="0 0 1090 720" aria-hidden="true">${xiGrass.replaceAll('xi-mow','pl-mow-'+h)}<g stroke="white" opacity=".34" stroke-width="2" stroke-dasharray="7 8"><path d="M370 20V700M720 20V700"/></g>${dots}${mean}</svg>
+       ${n?'':'<p>Aucune position relevée sur cet intervalle.</p>'}
+      </div>
+      ${total?`<div class="pl-zones">${labels.map((label,i)=>`<div>${label}<b>${pct[i]} %</b><i style="width:${shares[i]}%"></i></div>`).join('')}</div>`:''}
+      <div class="pl-detail">${n} relevé${n===1?'':'s'}${n?' · '+xiTime(duration)+' observées':''}</div>
+    </section>`
   }).join('')
-  const mean=us?`<g transform="translate(${20+sx/us*10.5} ${20+sy/us*6.8})"><circle r="19" fill="#132632" stroke="#fff" stroke-width="4"/><circle r="5" fill="#fff"/></g>`:''
   const controls=(items,cls)=>`<div class="${cls}" role="group" aria-label="${items[0]?'Tranche de jeu':'Période'}">${items.map(i=>`<button type="button" data-pl-time="${i}" aria-pressed="${view===i}">${periods[i]}</button>`).join('')}</div>`
   const roster=n=>`<button type="button" data-pl-number="${n}" aria-pressed="${n===player}"><b class="xi-small">${n}</b><strong>${name(n)}</strong>${[0,1].map(h=>`<span>${readings(h,n)||'—'}</span>`).join('')}</button>`
-  const sum=thirds.reduce((a,b)=>a+b,0)
   host.innerHTML=`<div class="hd-filters xi-head"><div><h2>Placement pendant le match</h2><p>Positions individuelles · ${periods[view]}</p></div>${controls([0,1,2],'hd-periods pl-halves')}</div>
   <div class="hd-columns xi-body pl-layout" data-xi-team="${team}">
    <section class="hd-box xi-map pl-map">
-    <div class="xi-top"><div class="xi-clubs" role="group" aria-label="Équipe">${[0,1].map(c=>`<button type="button" data-pl-club="${c}" aria-pressed="${team===c}"><img width="24" height="24" alt="" src="${c?'./fcsk.png':'./fch.png'}">${club(c)}</button>`).join('')}</div><span class="xi-sense">Attaque <b aria-hidden="true">→</b></span></div>
+    <div class="xi-top"><div class="xi-clubs" role="group" aria-label="Équipe">${[0,1].map(c=>`<button type="button" data-pl-club="${c}" aria-pressed="${team===c}"><img width="24" height="24" alt="" src="${c?'./fcsk.png':'./fch.png'}">${club(c)}</button>`).join('')}</div></div>
     <div class="pl-title"><select aria-label="Joueur" data-pl-select>${numbers.map(n=>`<option value="${n}" ${n===player?'selected':''}>${team?name(n):name(n)+' · N° '+n}</option>`).join('')}</select>
     <span aria-live="polite">${count.toLocaleString('fr-FR')} relevé${count===1?'':'s'}${count?' · '+xiTime(us)+' de présence observée':''}</span></div>
-    <div class="xi-pitch pl-pitch" role="img" aria-label="${name(player)}, ${periods[view]}, ${count} relevés. Sens d’attaque commun.">
-     <svg viewBox="0 0 1090 720" aria-hidden="true">${xiGrass}<g stroke="white" opacity=".34" stroke-width="2" stroke-dasharray="7 8"><path d="M370 20V700M720 20V700"/></g>${dots}${mean}</svg>
-     ${count?'':'<p>Aucune position relevée pour ce joueur sur cet intervalle.</p>'}
-    </div>
-    <div class="pl-key">${selected.map(h=>`<span class="pl-h${h}">${periods[h+1]} · ${readings(h,player,slot)}</span>`).join('')}<span>Moyenne</span></div>
+    <div class="pl-boards">${boards}</div>
+    <div class="pl-key"><span>Position moyenne par période</span></div>
     ${controls([3,4,5,6,7,8],'pl-slots')}
-    ${count?`<div class="pl-zones">${thirds.map((v,i)=>`<div>${['Défense','Milieu','Attaque'][i]}<b>${Math.round(100*v/sum)} %</b><i style="width:${100*v/sum}%"></i></div>`).join('')}</div>`:''}
-    <p class="hd-note">${count?estimates+' relevés avec dossard estimé. ':''}Les deux mi-temps sont orientées dans le même sens d’attaque. Les pourcentages répartissent le temps observé entre les trois tiers du terrain. Les passages hors champ restent inconnus.</p>
+    <p class="hd-note">${count?estimates+' relevés avec dossard estimé. ':''}Les équipes changent de côté à la pause. Les pourcentages portent uniquement sur le temps observé dans chaque tiers du terrain.</p>
    </section>
    <section class="hd-box pl-list"><h3>Relevés par joueur</h3><div class="pl-keyrow"><span>Joueur</span><span>1re MT</span><span>2e MT</span></div>${numbers.map(roster).join('')}</section>
   </div>`

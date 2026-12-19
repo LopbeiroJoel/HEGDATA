@@ -1,6 +1,6 @@
-import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=placement26a'
-import {attachLineup,attachPlacement} from './lineup.js?v=placement26a'
-import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=placement26a'
+import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=terrain27a'
+import {attachLineup,attachPlacement} from './lineup.js?v=terrain27a'
+import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=terrain27a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -60,7 +60,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=placement26a')
+   const r=await fetch('./match.json?v=terrain27a')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data
