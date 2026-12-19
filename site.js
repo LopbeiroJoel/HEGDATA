@@ -1,4 +1,4 @@
-import {fixtureHero,summary,attachReport} from './matchday.js?v=clubs19'
+import {fixtureHero,summary,attachReport} from './matchday.js?v=traces19'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -13,9 +13,9 @@ const filters={onMap(global,team){
 let data
 function render(){
  if(location.hash==='#main'){root.focus();return}
- const [page,team,number]=location.hash.slice(1).split('/')
+ const [page,team,number,view]=location.hash.slice(1).split('/')
  const detail=page==='joueur'&&/^[01]$/.test(team)&&data.individual[0][team].some(r=>r.number===Number(number))
- if(detail){filters.which=+team;filters.number=+number;filters.global=false}
+ if(detail){filters.which=+team;filters.number=+number;filters.global=false;filters.passing=view==='passes'&&!!data.passArrows}
  if(page==='global'){filters.global=true;filters.mapTeam=/^[01]$/.test(team)?+team:-1}
  if(page==='match'&&filters.global)filters.onMap(true,filters.mapTeam)
  const tab=detail?'joueur':['stats','joueurs'].includes(page)?page:'match'
@@ -32,7 +32,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=clubs19')
+   const r=await fetch('./match.json?v=traces19')
    if(!r.ok)throw Error('match')
    data=await r.json()
    if(!data.individual?.length||!data.periods?.length)throw Error('empty')

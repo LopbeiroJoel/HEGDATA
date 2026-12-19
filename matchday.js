@@ -54,12 +54,13 @@ function territory(r,which){
    <div><span>${labels[0]} <b>${fr(pct)} %</b></span><span>${labels[1]} <b>${fr(100-pct)} %</b></span></div>
    <div class="hd-territory-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`
 }
-function playingField(label,empty=''){
+function playingField(label,empty='',arrows=null){
  return `<div class="hd-field" role="img" aria-label="${label} Hégenheim défend à gauche.">
- <canvas width="880" height="560" aria-hidden="true"></canvas>
+ ${arrows===null?'<canvas width="880" height="560" aria-hidden="true"></canvas>':''}
  <svg viewBox="0 0 110 70" fill="none" stroke="white" stroke-width=".27" aria-hidden="true">
  <rect x="2.5" y="1.5" width="105" height="67"/><path d="M55 1.5v67M2.5 15h16.5v40H2.5M2.5 26H8v18H2.5M2.5 31.3H.8v7.4h1.7M19 27.69a9.15 9.15 0 0 1 0 14.62M107.5 15H91v40h16.5M107.5 26H102v18h5.5M107.5 31.3h1.7v7.4h-1.7M91 27.69a9.15 9.15 0 0 0 0 14.62"/>
  <circle cx="55" cy="35" r="9.15"/><g fill="white"><circle cx="55" cy="35" r=".32"/><circle cx="13.5" cy="35" r=".35"/><circle cx="96.5" cy="35" r=".35"/></g></svg>
+ ${arrows===null?'':`<svg class="hd-arrows" aria-hidden="true" viewBox="0 0 110 70">${arrows}</svg>`}
  ${empty?`<strong>${empty}</strong>`:''}</div>`
 }
 function mapHeader(global){
@@ -96,15 +97,60 @@ function collectivePitch(d,idx,scope,r){
  <div class="hd-key"><span>${direction}</span>${r.count?'<span>Faible <i></i> Forte</span>':''}</div>
  <div class="hd-coverage"><p class="hd-note" aria-live="polite">${note} ${r.count?'La couleur indique la concentration des joueurs sur le terrain.':''}</p></div></section>`
 }
-function pitch(d,idx,which,r,href,points){
+function passGlyph(row,index,side,chosen){
+ const [,ok,x,y,xx,yy]=row
+ const sx=2.5+x*1.05,sy=1.5+y*.67,dx=(xx-x)*1.05,dy=(yy-y)*.67
+ const length=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI
+ const tip=Math.min(2.05,length*.32),radius=Math.min(.71,length*.14)
+ const shaft=length-tip*.78-radius
+ const unit=shaft/(3*Math.max(1,Math.round(shaft/3.15))+2)
+ const dash=ok?'':` stroke-dasharray="${2*unit} ${unit}"`
+ const cls=ok?'complete':'miss'
+ return `<g class="hd-vector ${cls}${chosen!==null&&chosen!==index?' faded':''}" transform="translate(${sx} ${sy}) rotate(${angle})" data-vector="${index}">
+ <title>${index+1} · ${passDescription(row,side)}</title>
+ <path d="M${radius} 0H${length-tip*.78}" stroke="currentColor" stroke-width=".5" stroke-linecap="round"${dash}/>
+ <path d="M0 0H${length}" class="hd-vector-hit" stroke="transparent" stroke-width="3.6" stroke-linecap="round"/>
+ <circle r="${radius}" fill="currentColor" stroke="#0a2b27" stroke-width=".22"/>
+ <path d="M${length} 0l${-tip} ${-tip*.62}v${tip*1.24}Z" fill="currentColor"/></g>`
+}
+function passDescription(row,side){
+ const [,ok,x,y,xx,yy,target]=row
+ const dx=(xx-x)*1.05*(side?-1:1),dy=(yy-y)*.68
+ const course=Math.abs(dx)<Math.abs(dy)*.38?'latérale':dx>0?'vers l’avant':'en retrait'
+ const width=Math.abs(dy)<Math.abs(dx)*.38?'':(dy<0)!==!!side?' à gauche':' à droite'
+ return (ok?'Réussie':'Manquée')+' · '+course+width+(target?' · vers le n° '+target:'')+(row[7]?' · direction à vérifier':'')
+}
+function passBoard(d,idx,which,r,result,chosen){
+ const all=d.passArrows[idx][which].filter(a=>a[0]===r.number)
+ const counts=[all.length,all.filter(a=>a[1]).length,all.filter(a=>!a[1]).length]
+ const visible=all.map((a,i)=>[a,i]).filter(([a])=>!result||result===(a[1]?1:2))
+ const name=playerLabel(d,which,r.number)
+ const attack=which?'← Sierentz attaque':'Hégenheim attaque →'
+ const filters=['Toutes','Réussies','Manquées'].map((l,i)=>`<button type="button" data-result="${i}" aria-pressed="${i===result}" ${i&&!counts[i]?'disabled':''}>${i?`<svg aria-hidden="true" viewBox="0 0 28 12"><path d="M1 6h21" stroke="currentColor" stroke-width="2.2" ${i===2?'stroke-dasharray="4 3"':''}/><path d="M19 1l8 5-8 5Z" fill="currentColor"/></svg>`:''}${l} <b>${counts[i]}</b></button>`).join('')
+ const paths=visible.slice().sort((a,b)=>Number(a[1]===chosen)-Number(b[1]===chosen)).map(([a,i])=>passGlyph(a,i,which,chosen)).join('')
+ const label=`${name}, ${esc(d.periods[idx].label)}. ${visible.length} ${visible.length===1?'passe représentée':'passes représentées'}. Traits pleins pour les réussites, tirets pour les échecs.`
+ const msg=!r.passes?'Aucune passe attribuée sur cette période':'Aucune passe avec une issue et un trajet connus'
+ const count=all.length===1?'1 passe tracée':all.length+' passes tracées'
+ const missing=(r.passes||0)-all.length
+ const note=all.length||missing?`${count} sur ${r.passes} ${r.passes===1?'passe attribuée':'passes attribuées'}.${r.unknown?' Issue inconnue pour '+r.unknown+' passe'+(r.unknown>1?'s':'')+'.':''}`:''
+ return `<div class="hd-actions" role="group" aria-label="Résultat des passes">${filters}</div>
+ ${playingField(label,visible.length?'':msg,paths)}
+ <div class="hd-key"><span>${attack}</span>${visible.length?`<label class="hd-isolate"><span class="hd-reader">Isoler une passe</span><select data-isolate aria-label="Isoler une passe"><option value="">${visible.length===1?'Un tracé':'Tous les tracés ('+visible.length+')'}</option>${visible.map(([a,i])=>`<option value="${i}" ${chosen===i?'selected':''}>${i+1} · ${passDescription(a,which)}</option>`).join('')}</select></label>`:''}</div>
+ <div class="hd-coverage"><p class="hd-note" aria-live="polite">${chosen!==null?passDescription(all[chosen],which)+'. ':''}${note}${visible.some(([a])=>a[7])?' Une diagonale vers la touche reste à vérifier.':''}${all.length?' Le point marque le départ. Sélectionnez une flèche pour l’isoler. Positions approximatives.':''}</p></div>`
+}
+
+function pitch(d,idx,which,r,href,points,passing=false,result=0,chosen=null){
  const name=[givenName(d,which,r.number),esc(d.teams[which].name)].filter(Boolean).join(', ')
  const interval=d.periods[idx]
  const pct=100*(r.seconds||0)/(interval.to-interval.from)
  const note=r.count?`${fr(r.count)} ${r.count===1?'relevé':'relevés'} · ${r.seconds<60?Math.round(r.seconds)+' s':minutes(r.seconds)} ${Math.round(r.seconds)===1?'observée':'observées'} (${pct>0&&pct<.1?'&lt; 0,1':fr(pct)} % de la période)${r.sampleMinutes?` · Présence documentée sur ${r.sampleMinutes} des ${Math.ceil((interval.to-interval.from)/60)} minutes`:''}`:'Aucun relevé individuel sur cette période.'
  const legend=r.count>=10&&!points?'<span>0 s <i></i> 10 s et +</span>':'<span>Points relevés</span>'
  const step=(dir,text)=>`<button data-step="${dir}" type="button" aria-label="${text}" title="${text}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${dir===1?'M6 3l5 5-5 5':'M10 3L5 8l5 5'}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
- return `<section class="hd-box hd-pitch">${href?mapHeader(false):'<div class="hd-pitch-title"><h2>Présence individuelle</h2>'}
- <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div>${href?'':'</div>'}
+ const options=d.passArrows?`<div class="hd-switch hd-player-switch" role="group" aria-label="Carte du joueur"><button type="button" data-view="heat" aria-pressed="${!passing}">Présence</button><button type="button" data-view="passes" aria-pressed="${passing}">Passes</button></div>`:'<h2>Présence individuelle</h2>'
+ const top=`<section class="hd-box hd-pitch${passing?' hd-passing':''}">${href?mapHeader(false):'<div class="hd-pitch-title">'+options}
+ <div class="hd-player-nav">${step(-1,'Joueur précédent')}${picker(d,idx,which,r)}${step(1,'Joueur suivant')}</div>${href?'':'</div>'}`
+ if(passing)return top+passBoard(d,idx,which,r,result,chosen)+'</section>'
+ return `${top}
  ${playingField(`${name}, numéro ${r.number}. ${note}`,r.count?'':'Aucune position attribuée à ce joueur')}
  ${territory(r,which)}
  <div class="hd-key"><span>${which?'← Sierentz attaque':'Hégenheim attaque →'}</span>${r.count?legend:''}${r.count>=10?`<button type="button" class="hd-map-mode" data-density aria-label="${points?'Voir la densité sur le terrain':'Points seuls sur le terrain'}">${points?'Voir la densité':'Points seuls'}</button>`:''}</div>
@@ -163,8 +209,8 @@ function squad(d,idx,which,group){
  <p>${total.passes?`${attributed} passes attribuées sur ${total.passes} comptées`:'Aucune passe documentée'}${unattributed>0?`<br><strong>Passes manquées sans passeur identifié · ${unattributed} sur ${total.failed}</strong>`:''}<br>${fr(tracked)} positions avec dossard sur ${fr(total.count)}</p></div>
  <div class="hd-groups" role="group" aria-label="Statistiques affichées">${[['volume','Passes'],['accuracy','Précision'],['links','Échanges'],['shots','Tirs'],['tracking','Suivi']].map(([k,label])=>`<button data-group-key="${k}" aria-pressed="${group===k}">${label}</button>`).join('')}</div>
  <table><caption class="hd-reader">Statistiques individuelles de ${esc(d.teams[which].name)}</caption><thead><tr><th scope="col">Joueur</th>${fields.map(([k,label,desc])=>`<th class="k-${k}" scope="col" title="${desc}">${label}</th>`).join('')}</tr></thead>
- <tbody>${team.map(r=>`<tr><th scope="row"><a href="#joueur/${which}/${r.number}" aria-label="Fiche · ${playerLabel(d,which,r.number)}"><span class="hd-number ${clubColor(which)}">${r.number}</span><span>${givenName(d,which,r.number)||'N° '+r.number}</span></a></th>${fields.map(([k])=>`<td class="k-${k}">${metric(r,k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
- <p class="hd-note">La réussite indique les passes réussies sur celles dont l’issue est connue. Le pourcentage apparaît à partir de 10 issues connues. Un tiret indique une donnée manquante.${team.some(p=>p.estimate?.indirect)?' * Estimation indirecte, sans passe attribuée au départ.':''}</p>
+ <tbody>${team.map(r=>`<tr><th scope="row"><a href="#joueur/${which}/${r.number}" aria-label="Fiche · ${playerLabel(d,which,r.number)}"><span class="hd-number ${clubColor(which)}">${r.number}</span><span>${givenName(d,which,r.number)||'N° '+r.number}</span></a></th>${fields.map(([k])=>`<td class="k-${k}">${k==='accuracy'&&d.passArrows&&r.completed+r.failed>0?`<a class="hd-vector-link" href="#joueur/${which}/${r.number}/passes" aria-label="Voir les passes de ${playerLabel(d,which,r.number)} · ${r.completed} sur ${r.completed+r.failed}">${metric(r,k)}</a>`:metric(r,k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+ <p class="hd-note">Sélectionnez une fraction pour voir les passes sur le terrain. La réussite indique les passes réussies sur celles dont l’issue est connue. Le pourcentage apparaît à partir de 10 issues connues. Un tiret indique une donnée manquante.${team.some(p=>p.estimate?.indirect)?' * Estimation indirecte, sans passe attribuée au départ.':''}</p>
  </section>`
 }
 function intervals(d,idx){
@@ -182,7 +228,9 @@ export function summary(){
  return '<div class="hd-report"></div>'
 }
 export function attachReport(host,data,page='match',state={}){
- let {idx=0,which=0,number=4,group='volume',points=false,global=false,mapTeam=-1}=state
+ let {idx=0,which=0,number=4,group='volume',points=false,global=false,mapTeam=-1,passing=false}=state
+ let result=0,chosen=null
+ const setRoute=()=>history.replaceState(null,'',`#joueur/${which}/${number}${passing?'/passes':''}`)
  const draw=()=>{
    const p=data.periods[idx],team=data.individual[idx][which]
    const r=team.find(v=>v.number===number)||team.find(v=>v.count)||team[0]
@@ -192,7 +240,7 @@ export function attachReport(host,data,page='match',state={}){
    let content
    if(page==='stats')content=comparison(data,idx,true)+'<div class="hd-stack">'+intervals(data,idx)+(idx===0?projection(data):'')+'</div>'
    else if(page==='joueurs')content=squad(data,idx,which,group)
-   else if(page==='joueur')content=pitch(data,idx,which,r,'',points)+individualStats(data,which,r)+connections(data,idx,which,r)
+   else if(page==='joueur')content=pitch(data,idx,which,r,'',points,passing,result,chosen)+individualStats(data,which,r)+connections(data,idx,which,r)
    else content=(map?collectivePitch(data,idx,mapTeam,map):pitch(data,idx,which,r,url,points))+comparison(data,idx,false)
    host.innerHTML=`${page==='joueur'?'<a class="hd-back" href="#joueurs">Tous les joueurs</a>':''}<div class="hd-filters"><h2>${heading}</h2><div class="hd-periods" role="group" aria-label="Période analysée">${data.periods.map((v,i)=>`<button data-period="${i}" ${i===0?'aria-label="Mi-temps entière"':''} aria-pressed="${idx===i}">${i===0?'Mi-temps':esc(v.label)}</button>`).join('')}</div></div>
    <div class="hd-columns">${content}</div>`
@@ -201,14 +249,40 @@ export function attachReport(host,data,page='match',state={}){
    if(canvas)paint(canvas,map||r,map?false:points)
  }
  host.onchange=e=>{
+   if(e.target.matches('[data-isolate]')){
+     chosen=e.target.value===''?null:Number(e.target.value)
+     draw()
+     host.querySelector('[data-isolate]').focus({preventScroll:true})
+     return
+   }
    if(!e.target.matches('[data-pick]'))return
+   result=0;chosen=null
    ;[which,number]=e.target.value.split('-').map(Number)
    Object.assign(state,{which,number})
-   if(page==='joueur'){history.replaceState(null,'',`#joueur/${which}/${number}`);document.title='HEGDATA · N° '+number+' · FC Hégenheim – FC Sierentz Kappelen'}
+   if(page==='joueur'){setRoute();document.title='HEGDATA · N° '+number+' · FC Hégenheim – FC Sierentz Kappelen'}
    draw()
    host.querySelector('[data-pick]').focus({preventScroll:true})
  }
  host.onclick=e=>{
+   const arrow=e.target.closest('[data-vector]')
+   if(arrow){
+     const key=Number(arrow.dataset.vector)
+     chosen=chosen===key?null:key
+     draw()
+     return
+   }
+   const selection=e.target.closest('button[data-view],button[data-result]')
+   if(selection){
+     const key=selection.hasAttribute('data-view')?'data-view':'data-result'
+     const value=selection.getAttribute(key)
+     chosen=null
+     if(key==='data-view'){
+       passing=value==='passes';state.passing=passing;result=0;setRoute()
+     }else result=Number(value)
+     draw()
+     host.querySelector('['+key+'="'+value+'"]').focus({preventScroll:true})
+     return
+   }
    const mode=e.target.closest('button[data-map],button[data-map-team]')
    if(mode){
      const key=mode.hasAttribute('data-map')?'data-map':'data-map-team'
@@ -241,7 +315,7 @@ export function attachReport(host,data,page='match',state={}){
    const b=e.target.closest('button[data-side],button[data-period],button[data-group-key]')
    if(!b)return
    if(b.hasAttribute('data-side'))which=Number(b.dataset.side)
-   else if(b.hasAttribute('data-period'))idx=Number(b.dataset.period)
+   else if(b.hasAttribute('data-period')){idx=Number(b.dataset.period);result=0;chosen=null}
    else group=b.dataset.groupKey
    const attr=b.hasAttribute('data-side')?'data-side':b.hasAttribute('data-period')?'data-period':'data-group-key'
    Object.assign(state,{idx,which,group})
