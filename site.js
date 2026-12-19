@@ -1,6 +1,6 @@
-import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=trous22a'
-import {attachLineup} from './lineup.js?v=trous22a'
-import {projectedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=trous22a'
+import {fixtureHero,summary,attachReport,attachBalance,attachSecondSquad} from './matchday.js?v=uniques23a'
+import {attachLineup} from './lineup.js?v=uniques23a'
+import {projectedView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=uniques23a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -57,7 +57,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=trous22a')
+   const r=await fetch('./match.json?v=uniques23a')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data
