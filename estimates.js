@@ -53,7 +53,7 @@ export function estimatedView(source,adjustments=source.recalage) {
      for(const r of part.individual[i][c]){
        const [num,series,sampleMinutes,sources,halves,spots]=cal.profiles[i][c].find(p=>p[0]===r.number)
        const [,,total,us]=cal.lineup[i][c].find(p=>p[0]===num)
-       if(i===0&&(r.count||0)!==sources[0])return source
+       if(i===0&&(r.count||0)!==sources[0]+(cal.removedOriginal?.['AB'[c]+num]||0))return source
        const actions=rows.filter(q=>q[2]===num)
        const probable=actions.filter(q=>q[4]===1).length
        const possible=actions.filter(q=>q[4]===2).length
@@ -180,6 +180,7 @@ export function volumeView(source,adjustments=source.recalage){
  for(const [h,part] of [result,result.afterBreak].entries()){
    const raw=h?source.afterBreak:source
    const list=volumeRows(raw,adjustments[h].full,h,adjustments[h].review,adjustments[h].previous)
+   list.forEach((entry,i)=>{entry.contact=adjustments[h].contacts?.[i]??entry.frame;entry.endFrame=adjustments[h].receptions?.[i]??null})
    // Conserver les appuis du registre enrichi, y compris les dossards absents des anciennes fiches.
    const introduced=new Set()
    for(const e of list){

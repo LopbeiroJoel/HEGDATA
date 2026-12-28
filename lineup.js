@@ -51,8 +51,14 @@ const xiEscape=s=>String(s??'').replace(/[<>&"']/g,t=>'&#'+t.charCodeAt(0)+';')
 
 // La carte du XI utilise les mêmes actions que les fiches. Les bornes sont
 // relatives à chaque période, y compris les cinq dernières minutes et le temps ajouté.
+const xiInterval=(period,idx)=>idx<4?period.periods[idx]:{from:300*(idx-4),to:Math.min(300*(idx-3),period.periods[0].to)}
+function xiCoverage(period,idx,us){
+ const {from,to}=xiInterval(period,idx)
+ const pct=us/1e4/(to-from)
+ return (pct>0&&pct<.01?'< 0,01':pct.toLocaleString('fr-FR',{maximumFractionDigits:2}))+' % de l’intervalle'
+}
 function xiPasses(period,team,idx,second) {
- const range=idx<4?period.periods[idx]:{from:300*(idx-4),to:Math.min(300*(idx-3),period.periods[0].to)}
+ const range=xiInterval(period,idx)
  const inside=t=>t>=range.from&&t<range.to
  const arrows=period.passArrows[0][team].filter(a=>inside(a[8]))
  const starts=[],counts=new Map()
@@ -81,7 +87,7 @@ function xiLayer(arrows,starts,chosen,team,second,glyph){
 }
 
 // Seules les pastilles de dossard peuvent être décalées. Le point d'attache reste à sa vraie coordonnée.
-function placeNumbers(pitch,rows,label,pick,profiles,layer) {
+function placeNumbers(pitch,rows,label,pick,profiles,layer,coverage) {
  const W=pitch.clientWidth,H=pitch.clientHeight
  if(!W||!H)return
  const vertical=H>W
@@ -117,7 +123,7 @@ function placeNumbers(pitch,rows,label,pick,profiles,layer) {
  const focused=pitch.contains(document.activeElement)?document.activeElement.dataset.xiNumber:null
  pitch.innerHTML=`<svg viewBox="${ground}" preserveAspectRatio="none" aria-hidden="true"><g transform="${transform}">${xiGrass}${layer||`<g class="xi-cloud">${cloud}</g>`}</g></svg>
  <svg aria-hidden="true">${tracers}</svg>
- ${badges.map(({x,y,pt})=>`<button type="button" class="xi-badge" data-readings="${pt.count}" data-limited="${details(pt.n)?.[1]===1}" data-inferred="${details(pt.n)?.[3][0]===0&&!details(pt.n)?.[3][5]}" data-xi-number="${pt.n}" aria-label="${label(pt.n)}, temps observé ${xiTime(pt.us)}" title="${label(pt.n)}" aria-pressed="${pick===pt.n}" style="left:${x}px;top:${y}px;--size:${radius*2}px">${pt.n}</button>`).join('')}
+ ${badges.map(({x,y,pt})=>`<button type="button" class="xi-badge" data-readings="${pt.count}" data-limited="${details(pt.n)?.[1]===1}" data-inferred="${details(pt.n)?.[3][0]===0&&!details(pt.n)?.[3][5]}" data-xi-number="${pt.n}" aria-label="${label(pt.n)}, temps observé ${xiTime(pt.us)}, ${coverage(pt.us)}" title="${label(pt.n)} · ${coverage(pt.us)}" aria-pressed="${pick===pt.n}" style="left:${x}px;top:${y}px;--size:${radius*2}px">${pt.n}</button>`).join('')}
  ${spots.length||layer?'':'<p>Aucun joueur identifié dans cet intervalle</p>'}`
  if(focused)pitch.querySelector('[data-xi-number="'+focused+'"]')?.focus({preventScroll:true})
 }
@@ -162,7 +168,7 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    const summary=profiles?.find(q=>q[0]===pick)
    const extra=profiles?visible.reduce((sum,[n,,count])=>sum+count-profiles.find(p=>p[0]===n)[3][0]-(profiles.find(p=>p[0]===n)[3][5]||0),0):0
    const detail=summary?`${summary[1]===1?'Position ponctuelle':summary[1]+' séquences'} · ${summary[3][0]+(summary[3][5]||0)} relevés identifiés + ${selected[2]-summary[3][0]-(summary[3][5]||0)} estimés · ${xiTime(selected[3])}`:''
-   const cta=selected?`${badge(selected)}<span><b>${title(selected)}</b><small>${detail||`${selected[2]} relevé${selected[2]>1?'s':''} · ${xiTime(selected[3])}`}</small></span><a href="${url(pick)}">Fiche du joueur →</a>`:
+   const cta=selected?`${badge(selected)}<span><b>${title(selected)}</b><small>${detail||`${selected[2]} relevé${selected[2]>1?'s':''} · ${xiTime(selected[3])}`} · ${xiCoverage(period,idx,selected[3])}</small></span><a href="${url(pick)}">Fiche du joueur →</a>`:
      `<span><b>${visible.length} joueur${visible.length===1?'':'s'} placé${visible.length===1?'':'s'} · ${total.toLocaleString('fr-FR')} relevé${total===1?'':'s'}</b><small>${profiles?`${extra.toLocaleString('fr-FR')} positions estimées · Tirets pour une seule séquence.`:second?'Courtes observations · les cercles en tirets indiquent un seul appui.':'Choisissez un numéro pour voir le détail.'}</small></span>`
    const modes=available?`<div class="xi-tools"><div class="hd-switch" role="group" aria-label="Carte du XI"><button type="button" data-xi-view="positions" aria-pressed="${!passing}">Positions</button><button type="button" data-xi-view="passes" aria-pressed="${passing}"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M3 13 15 3M7 3h8v8" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="3" cy="13" r="2" fill="currentColor"/></svg>Passes <b>${count}</b></button></div>
      ${passing?`<select data-xi-player aria-label="Filtrer les passes par joueur"><option value="0">Toute l’équipe</option>${rows.map(r=>`<option value="${r[0]}" ${pick===r[0]?'selected':''}>${label(r[0])} (${map.counts.get(r[0])||0})</option>`).join('')}</select>`:auto?'<small>Sélectionnez un dossard pour voir ses passes.</small>':'<small>Choisissez un joueur, puis « Passes » pour voir ses tracés.</small>'}</div>`:''
@@ -170,7 +176,7 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    const legend=passing?`<div class="xi-pass-key"><span>Réussie</span><span>Manquée</span><span>Issue inconnue</span>${starts.length?'<span>Départ seul</span>':''}</div>
     ${arrows.length?`<select class="xi-trace" data-xi-trace aria-label="Isoler une passe par heure de départ"><option value="">Tous les tracés (${arrows.length})</option>${arrows.map((a,i)=>`<option value="${i}" ${chosen===i?'selected':''}>${describe(a)}</option>`).join('')}</select>`:''}`:''
    const recap=`${arrows.length} flèche${arrows.length===1?'':'s'} sur ${count} passe${count===1?'':'s'}${starts.length?' · '+starts.length+' départ'+(starts.length>1?'s':'')+' sans arrivée':''}${count>arrows.length+starts.length?' · '+(count-arrows.length-starts.length)+' sans position':''}`
-   const passInfo=passing?`${selected?badge(selected):''}<span><b>${selected?title(selected):club(team)}</b><small>${count?recap:'Aucune passe attribuée sur cet intervalle.'}</small></span>${selected?`<a href="${url(pick)}">Fiche du joueur →</a>`:''}`:''
+   const passInfo=passing?`${selected?badge(selected):''}<span><b>${selected?title(selected):club(team)}</b><small>${count?recap:'Aucune passe attribuée sur cet intervalle.'}${selected?' · Suivi sur '+xiCoverage(period,idx,selected[3]):''}</small></span>${selected?`<a href="${url(pick)}">Fiche du joueur →</a>`:''}`:''
    const tabsuffix=passing?'/'+pick+'/passes':''
    host.innerHTML=`<div class="hd-filters xi-head"><div><h2>XI dynamique</h2><p>${passing?'Passes':'Positions moyennes'} · ${second?'Deuxième':'Première'} mi-temps</p></div>
      <div class="hd-periods hd-halves" role="group" aria-label="Mi-temps du XI"><a href="${firstPath}/${team}/0${tabsuffix}" ${second?'':'aria-current="page"'}>1re mi-temps</a><a href="${secondPath}/${team}/0${tabsuffix}" ${second?'aria-current="page"':''}>2e mi-temps</a></div>
@@ -195,9 +201,9 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
     ${subs.length?`<button class="xi-toggle" type="button" data-xi-bench aria-expanded="${bench}"><span>Remplaçants (${subs.length})</span><b aria-hidden="true">${bench?'−':'+'}</b></button>${bench?`<ul>${subs.map(row).join('')}</ul><p class="hd-note">Sans position attribuée avant la pause. L’heure des changements reste incertaine.</p>`:''}`:
     passing?'<p class="hd-note">Les passes sans arrivée localisée n’ont pas de flèche.</p>':second?'<p class="hd-note">Un tiret indique qu’aucun appui n’a pu être rattaché à ce numéro pendant cet intervalle.</p>':'<p class="hd-note">Neuf dossards identifiés avant la pause. La composition de départ reste à confirmer.</p>'}
     </section></div>
-    <p class="hd-note xi-method">${passing?'Sélectionnez une flèche ou une heure pour isoler une passe. Les dossards indiquent les positions moyennes. Un astérisque signale un geste ou un dossard estimé.':`${profiles?'Les cercles clairs indiquent une identité entièrement estimée. '+(fine||auto?'':'Sélectionnez un dossard pour voir ses positions en jaune. '):''}Moyenne pondérée par le temps observé. Quand les numéros sont décalés, les points indiquent les moyennes exactes. ${second?'Le point indique la moyenne des appuis identifiés. Avec un seul relevé, il montre uniquement l’emplacement de cette action. Ce relevé partiel ne donne ni les temps de jeu, ni une composition certaine.':'Seuls les joueurs identifiés avant la pause sont placés.'} Une courte observation peut donner une image trompeuse du placement habituel.`}</p>`
+    <p class="hd-note xi-method">${passing?'Sélectionnez une flèche ou une heure pour isoler une passe. Les dossards indiquent les positions moyennes. Un astérisque signale un geste ou un dossard estimé.':`${profiles?'Les cercles clairs indiquent une identité entièrement estimée. '+(fine||auto?'':'Sélectionnez un dossard pour voir ses positions en jaune. '):''}La couverture mesure la durée des positions enregistrées, estimations comprises. Elle ne donne pas le temps de jeu. Les moyennes peuvent réunir des joueurs présents à des moments différents. Quand les numéros sont décalés, les points indiquent les moyennes exactes. ${second?'Le point indique la moyenne des appuis identifiés. Avec un seul relevé, il montre uniquement l’emplacement de cette action. Ce relevé partiel ne donne ni les temps de jeu, ni une composition certaine.':'Seuls les joueurs identifiés avant la pause sont placés.'} Une courte observation peut donner une image trompeuse du placement habituel.`}</p>`
    const field=host.querySelector('.xi-pitch')
-   const plot=()=>placeNumbers(field,visible,label,pick,profiles,layer)
+   const plot=()=>placeNumbers(field,visible,label,pick,profiles,layer,us=>xiCoverage(period,idx,us))
    plot()
    let w=field.clientWidth,h=field.clientHeight
    watcher=new ResizeObserver(()=>{
@@ -314,6 +320,7 @@ export function attachPlacement(host,d,{side,number,range}={}){
       </div>
       ${total?`<div class="pl-zones">${labels.map((label,i)=>`<div>${label}<b>${pct[i]} %</b><i style="width:${shares[i]}%"></i></div>`).join('')}</div>`:''}
       <div class="pl-detail">${n} position${n===1?'':'s'}${n?' · '+profile[1]+' séquence'+(profile[1]===1?'':'s'):''}</div>
+      <div class="pl-coverage">Suivi sur ${xiCoverage(halves[h],slot,duration)}</div>
       ${minuteStrip(h,slot,profile)}
     </section>`
   }).join('')
@@ -328,6 +335,7 @@ export function attachPlacement(host,d,{side,number,range}={}){
     <div class="pl-boards">${boards}</div>
     <div class="pl-key"><span>Position moyenne par période</span></div>
     ${controls([3,4,5,6,7,8],'pl-slots')}
+    <p class="hd-note">La couverture compare la durée des positions enregistrées, estimations comprises, à celle de la tranche choisie. Un joueur hors champ ou remplacé peut avoir peu de relevés. Son temps de jeu reste inconnu.</p>
     <p class="hd-note">${count?estimates+' relevés avec dossard estimé. ':''}Les points incluent les joueurs remplacés. Chaque barre colorée indique une minute avec au moins une position. Le gris indique une absence de données, même si le joueur était sur le terrain.</p>
    </section>
    <section class="hd-box pl-list"><h3>Relevés par joueur</h3><div class="pl-keyrow"><span>Joueur</span><span>1re MT</span><span>2e MT</span></div>${numbers.map(roster).join('')}</section>

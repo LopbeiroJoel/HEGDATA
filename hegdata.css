@@ -418,7 +418,7 @@ body{container-type:inline-size}
  .hd-squad :is(td,th):not(:first-child){display:none}
  .hd-squad[data-group=volume] :is(th,td):is(.k-passes,.k-extra,.k-completed),
  .hd-squad[data-group=accuracy] :is(th,td):is(.k-accuracy,.k-failed,.k-unknown),
- .hd-squad[data-group=links] :is(th,td):is(.k-received,.k-beforeShot),
+ .hd-squad[data-group=links] :is(th,td):is(.k-received,.k-beforeShot,.k-helpers),
  .hd-squad[data-group=shots] :is(th,td):is(.k-shots,.k-onTarget,.k-goals),
  .hd-squad[data-group=tracking] :is(th,td).k-count{display:table-cell}
 }
@@ -741,6 +741,13 @@ body{container-type:inline-size}
 .second-table thead th{font-weight:540;color:var(--muted);font-size:12px}
 .second-table a{display:inline-flex;align-items:center;gap:8px;font-weight:630}
 .second-table .hd-number{width:26px;height:26px;font-size:12px}
+/* La liste compacte donne un aperçu. La comparaison regroupe toutes les colonnes par thème. */
+@media(max-width:1050px){
+ .second-table :is(td,th):not(:first-child,.k-passes,.k-shots,.k-count){display:none}
+ .second-table th:first-child{position:static;box-shadow:none}
+ .second-table tbody a{min-height:44px}
+ .second-table tbody :is(td,th){padding-block:3px}
+}
 .second-switch{margin:16px 0 12px;display:flex;justify-content:flex-end}
 .second-switch+.hd-filters{margin-top:0}
 .hd-attempts li.ft-goal b{background:#087550;color:#fff;border-radius:5px;padding:4px 10px}
@@ -753,7 +760,9 @@ body{container-type:inline-size}
  .hd-halves{display:flex;width:100%}
  .hd-halves a{flex:1;padding-inline:5px;font-size:12px}
  .second-table{padding:14px 12px}
- .second-table :is(td,th){padding:11px 8px}
+ .second-table :is(td,th){padding-inline:4px}
+ .second-table tbody a{white-space:normal;text-align:left;gap:5px}
+ .second-table .hd-number{flex-shrink:0}
  .second-note{font-size:12px;margin:0 0 12px;padding:9px 11px}
  .second-switch{justify-content:flex-start}
  .second-names li a,.second-names>div{grid-template-columns:22px minmax(0,1fr) 48px 33px;font-size:12px}
@@ -1033,6 +1042,6 @@ body{container-type:inline-size}
 .pl-board .pl-zones{margin:10px 0;gap:10px}
 .pl-board .pl-zones div{text-align:center}
 .pl-board .pl-zones b{display:block;float:none;color:var(--ink);font-size:15px;margin-top:3px}
-.pl-detail{font-size:12px;color:var(--muted);text-align:center}
+.pl-detail,.pl-coverage{font-size:12px;color:var(--muted);text-align:center}
 .pl-map .pl-key{justify-content:center}
 @media(max-width:540px){.pl-list button,.pl-keyrow{grid-template-columns:26px 1fr 44px 44px;gap:4px}}

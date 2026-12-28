@@ -1,7 +1,7 @@
-import {attachCirculation} from './circulation.js?v=suivi31a'
-import {playingField,fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=suivi31a'
-import {attachLineup,attachPlacement} from './lineup.js?v=suivi31a'
-import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=suivi31a'
+import {attachCirculation,passScope} from './circulation.js?v=audit32a'
+import {playingField,fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=audit32a'
+import {attachLineup,attachPlacement} from './lineup.js?v=audit32a'
+import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=audit32a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -9,16 +9,18 @@ document.querySelector('.skip').onclick=event=>{
  event.preventDefault()
  root.focus()
 }
-const filters={onMap(byTeam,team){
+const filters={onDirectory(path){
+ document.querySelector('nav a[href^="#joueurs"]').href=path
+},onMap(byTeam,team){
  const hash=byTeam?'#equipe/'+team:'#match'
  if(location.hash!==hash)history.replaceState(null,'',hash)
 }}
 let data,initial
 function render(){
- const wide=/^#(?:joueurs?|placement|passes|stats\/joueurs)(?:\/|$)/.test(location.hash)
+ const wide=/^#(?:joueurs?|placement|stats\/joueurs)(?:\/|$)/.test(location.hash)
  data=wide?volumeView(initial):useEstimates()?projectedView(initial):initial
  if(location.hash==='#main'){root.focus();return}
- const [page,team,number,view]=location.hash.slice(1).split('/')
+ const [page,team,number,view,selection]=location.hash.slice(1).split('/')
  const xiSecond=page==='xi'&&team==='seconde'
  const homeSecond=page==='match'&&team==='seconde'
  const second=page==='joueur'&&view==='seconde'||page==='joueurs'&&team==='seconde'
@@ -29,22 +31,28 @@ function render(){
  if(page==='global')filters.onMap(filters.byTeam,+team)
  if(detail&&!second){
    filters.which=+team;filters.number=+number
-   const period=location.hash.split('/')[4]
-   if(/^[0-3]$/.test(period))filters.idx=+period
+   filters.idx=/^[0-3]$/.test(selection)?+selection:0
  }
  filters.passing=!!data.passArrows&&(!detail||view!=='presence')
- if(page==='joueurs')filters.compare=false
+ if(page==='joueurs'){
+   filters.comparisonGroup=selection
+   if(!second){
+     filters.which=team==='premiere'&&number==='1'?1:0
+     filters.idx=team==='premiere'&&/^[0-3]$/.test(view)?+view:0
+   }
+ }
  const recap=page==='stats'&&data.afterBreak
  const foot=page==='placement'||recap&&(!team||team==='joueurs')?'Match · 48:21 et 49:08':homeSecond||xiSecond||second||recap&&team==='seconde'?'2e mi-temps · 45:00 – 94:08':'1re mi-temps · 00:00 – 48:21'
  const tab=detail?'joueur':['stats','joueurs','xi','placement','passes'].includes(page)?page:'match'
  for(const a of document.querySelectorAll('nav a')){
+   if(a.hash.split('/')[0]==='#joueurs')a.href=homeSecond||xiSecond||recap&&team==='seconde'?'#joueurs/seconde/0/0':'#joueurs'
    if(a.hash.split('/')[0]==='#placement')a.href=detail?'#placement/'+team+'/'+number+'/'+(second?2:1):homeSecond||xiSecond||second||recap&&team==='seconde'?'#placement/0/0/2':'#placement'
    if(a.hash.split('/')[0]==='#xi')a.href=homeSecond||xiSecond||second||recap&&team==='seconde'?'#xi/seconde':'#xi'
    if(a.hash.split('/')[0]==='#'+(detail?'joueurs':tab))a.setAttribute('aria-current','page')
    else a.removeAttribute('aria-current')
  }
  document.title='HEGDATA · '+({passes:'Passes · ',placement:'Placement pendant le match · ',xi:'XI dynamique · ',stats:'Statistiques · ',joueurs:'Joueurs · ',joueur:'N° '+number+' · '}[tab]||'')+'FC Hégenheim – FC Sierentz Kappelen'
- root.innerHTML='<h1 class="hd-reader">FC Hégenheim – FC Sierentz Kappelen</h1>'+fixtureHero(data)+(wide?'<div class="pl-basis">Estimation large</div>':comparisonSwitch(!!data.assisted))+summary()+
+ root.innerHTML='<h1 class="hd-reader">FC Hégenheim – FC Sierentz Kappelen</h1>'+fixtureHero(data)+(page==='passes'?passScope(data):wide?'<div class="pl-basis">Estimation large</div>':comparisonSwitch(!!data.assisted))+summary()+
   '<footer class="hd-footer"><span>FC Hégenheim · '+foot+'</span><button>Lire la méthode</button></footer>'
  bindComparison(root,render)
  root.querySelector('footer button').onclick=()=>about.showModal()
@@ -55,14 +63,14 @@ function render(){
    link:(t,n,i)=>'#joueur/'+t+'/'+n+(xiSecond?'/seconde/':'/passes/')+(i>0&&i<4?i:0),
    route:(t,i,n,passes)=>history.replaceState(null,'',(xiSecond?'#xi/seconde/':'#xi/')+t+'/'+i+(n||passes?'/'+n:'')+(passes?'/passes':''))})
  else if(recap||homeSecond)attachBalance(root.querySelector('.hd-report'),data,homeSecond?'reprise':team,filters)
- else if(second&&(detail||page==='joueurs'))attachSecondSquad(root.querySelector('.hd-report'),data,detail?team:number,detail?number:null,detail?location.hash.split('/')[4]:view)
+ else if(second&&(detail||page==='joueurs'))attachSecondSquad(root.querySelector('.hd-report'),data,detail?team:number,detail?number:null,detail?selection:view,filters)
  else attachReport(root.querySelector('.hd-report'),data,tab,filters)
  if(recap&&team==='joueurs')root.querySelector('.hd-all-players').scrollIntoView()
  else window.scrollTo(0,0)
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=suivi31a')
+   const r=await fetch('./match.json?v=audit32a')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data
