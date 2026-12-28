@@ -164,7 +164,7 @@ function volumeRows(raw,records,h,review,previous={}){
  return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy],index)=>{
    const [intended,method,changed,frame,verdict=0,support=0,senderProof=0,targetProof=0,originalFrame=frame,senderLink=0,targetLink=0]=review?.[index]||[receiver,0,0,null]
    const key=[h,t,c,i,guess].join('-')
-   const allowed=jerseys[c].filter(n=>n!==receiver&&n!==intended&&(c||n!==9||!h&&t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
+   const allowed=jerseys[c].filter(n=>n!==receiver&&n!==intended&&(c||n!==9||h||t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
    const choice=basis&&basis<5?(edits.get(key)??saved.get(key)??0):0
    const manual=!!choice&&allowed.includes(choice)
    const n=manual?choice:guess
