@@ -162,7 +162,7 @@ function volumeRows(raw,records,h,review){
  const saved=savedChoices()
  const jerseys=raw.individual[0].map(t=>t.map(r=>r.number))
  return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy],index)=>{
-   const [intended,method,changed,frame]=review?.[index]||[receiver,0,0,null]
+   const [intended,method,changed,frame,verdict=0,support=0,senderProof=0,targetProof=0]=review?.[index]||[receiver,0,0,null]
    const key=[h,t,c,i,guess].join('-')
    const allowed=jerseys[c].filter(n=>n!==receiver&&n!==intended&&(c||n!==9||!h&&t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
    const choice=basis&&basis<5?(edits.get(key)??saved.get(key)??0):0
@@ -171,7 +171,7 @@ function volumeRows(raw,records,h,review){
    const flag=kind?2:basis?1:0
    const original=i<0?null:raw.departures[i]
    const row=[t,c,n,ok,flag,receiver,h?original?.[6]||0:0,h?original?.[7]??null:null]
-   return {row,xy,key,kind,basis,guess,toBasis,relayed,runner,manual,allowed,intended,method,changed,frame,flip:c!==h,second:!!h}
+   return {row,xy,key,kind,basis,guess,toBasis,relayed,runner,manual,allowed,intended,method,changed,frame,verdict,support,senderProof,targetProof,flip:c!==h,second:!!h}
  })
 }
 export function volumeView(source,adjustments=source.recalage){
@@ -180,16 +180,25 @@ export function volumeView(source,adjustments=source.recalage){
  for(const [h,part] of [result,result.afterBreak].entries()){
    const raw=h?source.afterBreak:source
    const list=volumeRows(raw,adjustments[h].full,h,adjustments[h].review)
-   // N° 1 lu en première période. Conserver les rôles déjà attribués, sans créer de positions.
-   if(list.some(e=>e.row[1]===1&&((e.basis===7&&e.row[2]===1)||(e.toBasis===7&&e.row[5]===1)))&&!part.individual[0][1].some(p=>p.number===1)){
-     const withKeeper=(groups,entry)=>groups.map(([a,b])=>[a,[structuredClone(entry),...b]])
-     part.lineup=withKeeper(part.lineup,[1,0,0,0,null,null])
-     part.profiles=withKeeper(part.profiles,[1,0,0,[0,0,0,0,0],[0,0],[]])
-     for(const [,squad] of part.individual)squad.unshift({
-       number:1,keeper:true,shots:null,onTarget:null,goals:null,beforeShot:null,helpers:null,
+   // Ajouter seulement les dossards documentés dans la période, sans créer de positions.
+   const introduced=new Set()
+   for(const e of list){
+     if(e.row[1]!==1)continue
+     if(e.basis===7||e.toBasis===7)introduced.add(1)
+     if(h===1&&(e.row[2]===13&&e.senderProof===1||e.row[5]===13&&[1,2].includes(e.targetProof)))introduced.add(13)
+   }
+   for(const number of introduced){
+     if(part.individual[0][1].some(p=>p.number===number))continue
+     const insert=(squad,r)=>number===1?[r,...squad]:[...squad,r]
+     const addProfile=(groups,entry)=>groups.map(([a,b])=>[a,insert(b,structuredClone(entry))])
+     part.lineup=addProfile(part.lineup,[number,0,0,0,null,null])
+     part.profiles=addProfile(part.profiles,[number,0,0,[0,0,0,0,0],[0,0],[]])
+     for(const pair of part.individual)pair[1]=insert(pair[1],{
+       number,keeper:number===1,shots:null,onTarget:null,goals:null,beforeShot:null,helpers:null,
        spots:[],halves:[0,0],count:0,sampleMinutes:0,seconds:0,extra:0,sources:[0,0,0,0,0],series:0
      })
    }
+   part.excluded=adjustments[h].excluded||[0,0]
    part.volume=true
    part.info=list
    part.hints=[]
@@ -207,7 +216,7 @@ export function volumeView(source,adjustments=source.recalage){
        const own=events.filter(e=>e.row[1]===c)
        const s=part.matchStats.periods[i][c]
        const pairs=new Map()
-       const namedPasses=own.filter(e=>!e.basis).length
+       const namedPasses=own.filter(e=>!e.basis||!e.manual&&e.senderProof===1).length
        const open=own.filter(e=>!e.row[2]).length
        const receivers=own.filter(e=>e.row[5])
        for(const entry of own){
@@ -230,7 +239,7 @@ export function volumeView(source,adjustments=source.recalage){
          const attempts=own.filter(e=>e.row[2]===r.number)
          const received=receivers.filter(e=>e.row[5]===r.number)
          const counts=countIssues(attempts)
-         const direct=attempts.filter(e=>!e.basis).length
+         const direct=attempts.filter(e=>!e.basis||!e.manual&&e.senderProof===1).length
          Object.assign(r,counts,{volume:true,direct,extra:0,probable:0,possible:attempts.filter(e=>e.kind).length,
            withNumber:attempts.length||null,assigned:attempts.length-direct,received:received.length||null,
            probableReceived:received.filter(e=>e.toBasis).length,distribution:shapeStats(attempts,c!==h),attempts})
