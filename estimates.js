@@ -158,19 +158,20 @@ function countIssues(list){
  const known=completed+failed
  return {passes,completed,failed,known,unknown:passes-known,accuracy:known?completed*100/known:null}
 }
-function volumeRows(raw,records,h){
+function volumeRows(raw,records,h,review){
  const saved=savedChoices()
  const jerseys=raw.individual[0].map(t=>t.map(r=>r.number))
- return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy])=>{
+ return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy],index)=>{
+   const [intended,method,changed,frame]=review?.[index]||[receiver,0,0,null]
    const key=[h,t,c,i,guess].join('-')
-   const allowed=jerseys[c].filter(n=>n!==receiver&&(c||n!==9||!h&&t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
+   const allowed=jerseys[c].filter(n=>n!==receiver&&n!==intended&&(c||n!==9||!h&&t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
    const choice=basis&&basis<5?(edits.get(key)??saved.get(key)??0):0
    const manual=!!choice&&allowed.includes(choice)
    const n=manual?choice:guess
    const flag=kind?2:basis?1:0
    const original=i<0?null:raw.departures[i]
    const row=[t,c,n,ok,flag,receiver,h?original?.[6]||0:0,h?original?.[7]??null:null]
-   return {row,xy,key,kind,basis,guess,toBasis,relayed,runner,manual,allowed,flip:c!==h,second:!!h}
+   return {row,xy,key,kind,basis,guess,toBasis,relayed,runner,manual,allowed,intended,method,changed,frame,flip:c!==h,second:!!h}
  })
 }
 export function volumeView(source,adjustments=source.recalage){
@@ -178,7 +179,17 @@ export function volumeView(source,adjustments=source.recalage){
  if(!result.assisted||!adjustments.every(a=>a.full?.length))return result
  for(const [h,part] of [result,result.afterBreak].entries()){
    const raw=h?source.afterBreak:source
-   const list=volumeRows(raw,adjustments[h].full,h)
+   const list=volumeRows(raw,adjustments[h].full,h,adjustments[h].review)
+   // N° 1 lu en première période. Conserver les rôles déjà attribués, sans créer de positions.
+   if(list.some(e=>e.row[1]===1&&((e.basis===7&&e.row[2]===1)||(e.toBasis===7&&e.row[5]===1)))&&!part.individual[0][1].some(p=>p.number===1)){
+     const withKeeper=(groups,entry)=>groups.map(([a,b])=>[a,[structuredClone(entry),...b]])
+     part.lineup=withKeeper(part.lineup,[1,0,0,0,null,null])
+     part.profiles=withKeeper(part.profiles,[1,0,0,[0,0,0,0,0],[0,0],[]])
+     for(const [,squad] of part.individual)squad.unshift({
+       number:1,keeper:true,shots:null,onTarget:null,goals:null,beforeShot:null,helpers:null,
+       spots:[],halves:[0,0],count:0,sampleMinutes:0,seconds:0,extra:0,sources:[0,0,0,0,0],series:0
+     })
+   }
    part.volume=true
    part.info=list
    part.hints=[]

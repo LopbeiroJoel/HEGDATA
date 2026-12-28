@@ -81,7 +81,7 @@ function territory(r,which){
    <div><span>${labels[0]} <b>${fr(pct)} %</b></span><span>${labels[1]} <b>${fr(100-pct)} %</b></span></div>
    <div class="hd-territory-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`
 }
-function playingField(label,empty='',arrows=null,second=false){
+export function playingField(label,empty='',arrows=null,second=false){
  return `<div class="hd-field" role="img" aria-label="${label} Hégenheim défend à ${second?'droite':'gauche'}.">
  ${arrows===null?'<canvas width="880" height="560" aria-hidden="true"></canvas>':''}
  <svg viewBox="0 0 110 70" fill="none" stroke="white" stroke-width=".27" aria-hidden="true">
@@ -203,6 +203,67 @@ function sourceNote(r){
  const detail=[[motion,'par continuité'],[ocr,'par lecture du maillot'],[keeper+isolated,'sur une action']].filter(([n])=>n).map(([n,s])=>n+' '+s).join(', ')
  return `<span class="hd-source">${r.series} séquence${r.series===1?'':'s'} · Relevé initial ${fr(base)}${detail?' · Estimations '+detail:''}</span>`
 }
+// Mesures spatiales calculées depuis les seuls segments localisés. Aucune
+// issue ne dépend de la présence d'un nom ou d'une cible estimée.
+function ballProgress(entries){
+ const v={locatedPaths:0,metres:0,progress:0,progressOK:0,
+   turn:0,turnOK:0,attackIn:0,attackOK:0,boxIn:0,boxOK:0,
+   gain:0,originsForward:0,offers:0,guessOnly:0,fromOwn:0,arrivals:0,localised:0}
+ const inside=(x,y)=>x>=100-16.5/1.05&&Math.abs(y-50)<=20.16/.68
+ for(const e of entries){
+  const success=e.row[3]===1
+  if(e.intended||e.toBasis===7){
+   v.offers++
+   if(!success)v.guessOnly++
+  }
+  if(!e.xy.length)continue
+  const [x,y,a,b]=e.xy.map(p=>e.flip?100-p:p)
+  v.localised++
+  if(x>=50)v.originsForward++
+  if(e.xy.length!==4)continue
+  v.locatedPaths++
+  const dx=(a-x)*1.05
+  v.metres+=Math.hypot(dx,(b-y)*.68)
+  if(success){v.gain+=Math.max(dx,0);v.arrivals++}
+  if(x<50&&a>=50&&success)v.fromOwn++
+  if(dx>=10){v.progress++;if(success)v.progressOK++}
+  if(x<200/3&&a>=200/3){v.attackIn++;if(success)v.attackOK++}
+  if(!inside(x,y)&&inside(a,b)){v.boxIn++;if(success)v.boxOK++}
+  if(Math.min(y,b)<100/3&&Math.max(y,b)>=200/3){v.turn++;if(success)v.turnOK++}
+ }
+ v.meanLength=v.locatedPaths?v.metres/v.locatedPaths:null
+ v.avgGain=v.arrivals?v.gain/v.arrivals:null
+ return v
+}
+function progressPanel(d,groups,scope){
+ if(!d.volume)return ''
+ const sides=groups.map(ballProgress)
+ const stat=(s,key)=>statLine(sides,s,key)
+ const block=(title,rows,note)=>`<section class="hd-box hd-breakdown"><h2>${title}</h2>${sideLabels(d)}${rows.map(([s,k])=>stat(s,k)).join('')}<p class="hd-note">${note}</p></section>`
+ return `<div class="hd-columns ball-progress">${block('Progression du ballon',[
+  ['Trajets localisés','locatedPaths'],['Longueur moyenne (m)','meanLength'],['Gain vers l’avant ≥ 10 m','progress'],['Dont réussies','progressOK'],['Changements d’aile','turn'],['Dont réussis','turnOK']
+ ],'Trajets estimés sur un terrain de 105 × 68 m. Un changement d’aile relie les deux couloirs extérieurs.')}
+ ${block('Accès au but',[
+  ['Départs dans le camp adverse','originsForward'],['Passages réussis de la médiane','fromOwn'],['Entrées tentées dans le dernier tiers','attackIn'],['Dont réussies','attackOK'],['Entrées tentées dans la surface','boxIn'],['Dont réussies','boxOK']
+ ],'Une entrée part de l’extérieur de la zone. Seules les passes dont l’issue est établie peuvent compter comme réussies.')}</div>
+ <div class="flow-links"><span>Réceptions attribuées · ${sides.reduce((n,s)=>n+s.offers-s.guessOnly,0)} &nbsp; / &nbsp; Cibles supposées sans réception établie · ${sides[0].guessOnly+sides[1].guessOnly}</span>
+ ${['Hégenheim','Sierentz'].map((team,c)=>`<a href="#passes/${c}/${scope}">Passes · ${team} →</a>`).join('')}</div>`
+}
+function playerProgress(r){
+ const info=ballProgress(r.attempts)
+ const first=r.attempts[0]
+ const half=first.second?2:1,team=first.row[1]
+ const item=(s,v)=>`<div><dt>${s}</dt><dd>${fr(v)}</dd></div>`
+ return `<h3 class="flow-subtitle">Progression et cibles</h3><dl>
+ ${item('Longueur moyenne (m)',info.meanLength)}
+ ${item('Avancées de 10 m ou plus',info.progress)}
+ ${item('Changements d’aile',info.turn)}
+ ${item('Entrées réussies dans le dernier tiers',info.attackOK)}
+ ${item('Entrées réussies dans la surface',info.boxOK)}
+ ${item('Réceptions attribuées',info.offers-info.guessOnly)}
+ ${item('Cibles supposées sans réception',info.guessOnly)}</dl>
+ <a class="ft-return" href="#passes/${team}/${half}/${r.number}">Voir les passes et les cibles de la mi-temps →</a>`
+}
 function passingBreakdown(r){
  if(!r.volume||!r.attempts.length)return ''
  const distances=[0,0,0],directions=[0,0,0],lanes=[0,0,0]
@@ -223,7 +284,7 @@ function passingBreakdown(r){
  <div class="hd-pass-band">${values.map((n,j)=>`<i style="width:${100*n/total}%"></i>`).join('')}</div>
  <div class="hd-pass-legend">${labels.map((l,j)=>`<span>${l} <b>${values[j]}</b></span>`).join('')}</div></div>`:''
  const none=r.attempts.filter(e=>e.xy.length<4)
- return `<section class="hd-distribution"><h3>Profil des passes</h3>
+ return `${playerProgress(r)}<section class="hd-distribution"><h3>Profil des passes</h3>
  ${row('Couloir de départ',['Gauche','Axe','Droite'],lanes,located)}
  ${row('Direction',['Devant','Latéral','Retrait'],directions,drawn)}
  ${row('Longueur',['< 10 m','10 à 30 m','> 30 m'],distances,drawn)}
@@ -374,10 +435,10 @@ function logbook(d,idx,canPlot=false){
  const evidence=r=>d.volume?d.info[d.departures.indexOf(r)]:null
  const fmt=r=>{
    const [s,side,n,outcome,status]=r,v=evidence(r)
-   const source=v?(v.manual?'Choix personnel':['Dossard identifié','Lecture probable','Indice proche','Zone habituelle','Contexte de jeu','N° 9 · identité incertaine','Équipe incertaine','Gardien de Sierentz'][v.basis])+(v.kind===2?' · signal vidéo':v.kind===1?' · geste possible':''):['Relevée','Dossard probable','Passe probable'][status]
+   const source=v?(v.manual?'Choix personnel':['Dossard identifié','Lecture probable','Indice proche','Zone habituelle','Contexte de jeu','N° 9 · identité incertaine','Équipe incertaine','Gardien de Sierentz · n° 1 lu avant la pause, estimé après'][v.basis])+(v.kind===2?' · signal vidéo':v.kind===1?' · geste possible':''):['Relevée','Dossard probable','Passe probable'][status]
    return [periodClock(d,s),side?'Sierentz':'Hégenheim',n?(givenName(d,side,n)||'N° '+n):v?.basis===7?'Gardien de Sierentz':v?.basis===6?'Équipe à confirmer':unattributed(s,side),['Manquée','Réussie','Inconnue'][outcome],source]
  }
- const csv=['Temps;Équipe;Passeur;Issue;Statut;Destinataire',...rows.map(r=>[...fmt(r),receiver(r)?identity(r[1],receiver(r))+(evidence(r)?.toBasis?' (estimé)':''):evidence(r)?.toBasis===7?'Gardien de Sierentz':''].join(';'))].join('\r\n')
+ const csv=['Temps;Équipe;Passeur;Issue;Statut;Destinataire',...rows.map(r=>[...fmt(r),receiver(r)?identity(r[1],receiver(r))+(evidence(r)?.toBasis?' (estimé)':''):evidence(r)?.toBasis===7?'Gardien de Sierentz':evidence(r)?.intended?identity(r[1],evidence(r).intended)+' (cible supposée)':''].join(';'))].join('\r\n')
  const list=d.matchStats.bins.filter(b=>b.from>=from&&b.from<to).map(b=>{
   const group=rows.filter(([s])=>s>=b.from&&s<b.to)
   const items=group.map(r=>{
@@ -388,7 +449,7 @@ function logbook(d,idx,canPlot=false){
     const correction=info?.basis&&info.basis<5?`<select class="hd-author" aria-label="Passeur à ${time}, ${club}" data-author-key="${info.key}"><option value="0">Auto · ${identity(r[1],info.guess)}</option>${info.allowed.filter(n=>n!==info.guess).map(n=>`<option value="${n}" ${info.manual&&n===r[2]?'selected':''}>${identity(r[1],n)}</option>`).join('')}</select>`:''
     const hint=d.hints?.[d.departures.indexOf(r)]
      const stamp=canPlot&&d.origins[d.departures.indexOf(r)].length?`<button type="button" class="mt-jump" data-origin="${d.departures.indexOf(r)}" aria-label="Voir sur le terrain à ${time}, ${club}"><time>${time}</time></button>`:`<time>${time}</time>`
-    return `<li>${stamp}${crest(r[1])}<span class="hd-reader">${club}</span><div>${r[2]?link(r[2]):player}${hint?`<small>Piste fragile · ${identity(r[1],hint)} · hors calcul</small>`:''}${r[4]&&(!info||info.basis<5)?`<small>${status}</small>`:''}${dest?`<small>Vers ${link(dest)}${info?.toBasis?' · estimé':''}</small>`:info?.toBasis===7?'<small>Vers le gardien de Sierentz</small>':''}${correction}</div><span>${issue}</span></li>`
+    return `<li>${stamp}${crest(r[1])}<span class="hd-reader">${club}</span><div>${r[2]?link(r[2]):player}${hint?`<small>Piste fragile · ${identity(r[1],hint)} · hors calcul</small>`:''}${r[4]&&(!info||info.basis<5)?`<small>${status}</small>`:''}${dest?`<small>Vers ${link(dest)}${info?.toBasis?' · estimé':''}</small>`:info?.toBasis===7?'<small>Vers le gardien de Sierentz</small>':info?.intended?`<small>Cible supposée · ${link(info.intended)}</small>`:info?.method===5?'<small>Vers le n° 9 · identité incertaine</small>':info?.method===6?'<small>Vers le n° 3 ou 5 · à confirmer</small>':''}${correction}</div><span>${issue}</span></li>`
   }).join('')
   return `<details><summary>${periodClock(d,b.from)} – ${periodClock(d,Math.round(b.to))} <small>${group.length?group.length+' départ'+(group.length>1?'s':''):'Non renseigné'}</small></summary>${items?'<ol>'+items+'</ol>':'<p class="hd-note">Aucun départ documenté sur cet intervalle.</p>'}</details>`
  }).join('')
@@ -495,7 +556,7 @@ function detailed(d,idx){
  const coverage=`${fr(s[0].mapped)} passes d’Hégenheim et ${fr(s[1].mapped)} de Sierentz ont un trajet et une issue connus. Les ratios donnent les réussites sur les tentatives de chaque catégorie.`
  const overall=block(d.second?'Après la pause':'Aperçu du match',[
    [d.volume?'Passes estimées':'Passes relevées','passes'],...(d.volume?[['Départs relus','checked'],['Gestes possibles inclus','candidates'],['Réussite sur issues connues','completed','known']]:d.second?[['Réussite sur issues connues','completed','known']]:[['Autres départs probables','possible'],['Réussite des passes','accuracy']]),['Tirs','shots'],['Tirs cadrés','onTarget'],['Arrêts du gardien','saves'],['Centres relevés','crosses'],['Passes avant un tir','beforeShot']
- ],d.volume?'La réussite porte sur les issues connues. Les signaux supplémentaires ont une issue inconnue.':d.second?'La réussite porte sur les issues connues. Une passe avant un tir est suivie d’une frappe directe. Un tiret indique une donnée non documentée.':'Les départs probables sont en plus du relevé. La réussite exclut les issues inconnues. Un tiret indique une donnée non documentée.','',true)
+ ],d.volume?'La réussite porte sur les issues connues. Les cibles supposées ne valident pas les réceptions.':d.second?'La réussite porte sur les issues connues. Une passe avant un tir est suivie d’une frappe directe. Un tiret indique une donnée non documentée.':'Les départs probables sont en plus du relevé. La réussite exclut les issues inconnues. Un tiret indique une donnée non documentée.','',true)
  const shots=block('Tirs',[
    ['Tirs cadrés','onTarget'],['Tirs hors cadre','offTarget'],...(d.second?[['Cadrage incertain','shotUnknown'],['Buts','goal']]:[['Tirs bloqués','blocked']]),['Dans la surface','insideBox'],['Hors de la surface','outsideBox']
  ])
@@ -552,7 +613,7 @@ function matchPlayers(parts,side){
     return `<tr><th scope="row"><span class="hd-number ${clubColor(side)}">${n}</span>${givenName(parts[0],side,n)||'N° '+n}</th>${displayOrder([...links,...values.map(frValue=>frValue??'—')]).map((v,j)=>`<td${j===(parts[0].volume?0:assisted?4:2)?' class="hd-combined"':''}>${v}</td>`).join('')}</tr>`
  }).join('')
  const others=parts[0].volume?parts.map(p=>p.info.filter(e=>e.row[1]===side&&!e.row[2]).length):[]
- const caption=others.length?`<p class="hd-note hd-unlisted">${side?'Gardien de Sierentz, numéro inconnu':'N° 9 après le changement, identité incertaine'} · ${others[0]+others[1]} départ${others[0]+others[1]>1?'s':''} hors des fiches nominatives (${others[0]} + ${others[1]}).</p>`:''
+ const caption=side&&!others.length?'<p class="hd-note hd-unlisted">Gardien de Sierentz · n° 1 lu en première période, estimé par continuité après la pause.</p>':others.length?`<p class="hd-note hd-unlisted">${side?'Gardien de Sierentz, numéro inconnu':'N° 9 après le changement, identité incertaine'} · ${others[0]+others[1]} départ${others[0]+others[1]>1?'s':''} hors des fiches nominatives (${others[0]} + ${others[1]}).</p>`:''
  return `<div class="hd-register-table" role="region" aria-label="Bilan individuel des deux périodes" tabindex="0"><table><thead><tr>${headings.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${caption}
  <p class="hd-note">${parts[0].volume?'Les colonnes par mi-temps incluent les gestes possibles et les attributions par zone.':assisted?'Les colonnes par mi-temps additionnent les passes attribuées et les dossards probables.':'Seules les passes avec auteur identifié sont comptées dans ce tableau.'} Sélectionnez une valeur pour ouvrir la fiche. La réussite ne concerne que les passes dont l’issue est connue. Le tiret signale une donnée manquante.</p>
  <a class="hd-download" download="HEGDATA-bilan-${side?'Sierentz':'Hegenheim'}.csv" href="data:text/csv;charset=utf-8,%EF%BB%BF${encodeURIComponent(csv.map(r=>r.join(';')).join('\r\n'))}">Télécharger le bilan CSV ↓</a>`
@@ -602,13 +663,13 @@ function matchOverview(d){
     const entries=p.departures.filter(r=>r[4]!==2)
     return `<details><summary>${i?'Deuxième':'Première'} mi-temps <small>${entries.length} passes</small></summary>${logbook({...p,departures:entries,hints:p.hints?.filter((_,j)=>p.departures[j][4]!==2),receivers:p.receivers?.filter((_,j)=>p.departures[j]?.[4]!==2)},0)}</details>`
  })
- return `<p class="second-note">${d.volume?`<b>${sum('passes')} départs estimés</b> · ${sum('checked')} passes relues et ${sum('candidates')} gestes possibles. Les deux périodes restent incomplètes.`:`<b>Relevé partiel</b> · ${sum('passes')} passes documentées, dont ${sum('namedPasses')} avec un passeur identifié.${d.assisted?` Pour ${sum('probable')} autres, le numéro est probable. Il reste ${sum('open')} passes sans auteur.`:''} La seconde période est moins couverte.`} <a class="ft-return" href="#stats/joueurs">Bilan de chaque joueur ↓</a></p>
+ return `<p class="second-note">${d.volume?`<b>${sum('passes')} départs estimés</b> · ${sum('checked')} passes relues et ${sum('candidates')} gestes possibles. Les gestes possibles incluent les actions dont la trajectoire est incomplète. <a class="ft-return" href="#passes">Explorer les passes →</a>`:`<b>Relevé partiel</b> · ${sum('passes')} passes documentées, dont ${sum('namedPasses')} avec un passeur identifié.${d.assisted?` Pour ${sum('probable')} autres, le numéro est probable. Il reste ${sum('open')} passes sans auteur.`:''} La seconde période est moins couverte.`} <a class="ft-return" href="#stats/joueurs">Bilan de chaque joueur ↓</a></p>
  <div class="hd-columns hd-full-stats">
  <div class="hd-stack">${overview}${shots}
  <section class="hd-box ft-timeline"><h2>Chronologie des tirs</h2><ol>${group(1)+group(2)}</ol></section></div>
  <div class="hd-stack">${passing}${times}${combinations}
  <section class="hd-box match-book"><h2>Départs de passe</h2>${records.join('')}</section></div>
- </div><section class="hd-box hd-all-players" tabindex="-1"><h2>Joueurs sur les deux mi-temps</h2>${teamTabs(d,0,'data-whole-team')}<div data-whole-table>${matchPlayers(parts,0)}</div></section>`
+ </div>${d.volume?progressPanel(d,[0,1].map(c=>parts.flatMap(p=>p.info.filter(e=>e.row[1]===c))),0):''}<section class="hd-box hd-all-players" tabindex="-1"><h2>Joueurs sur les deux mi-temps</h2>${teamTabs(d,0,'data-whole-team')}<div data-whole-table>${matchPlayers(parts,0)}</div></section>`
 }
 function halfData(d){
  return {...d,...d.afterBreak,second:true,shotLog:d.afterBreak.shots}
@@ -669,7 +730,8 @@ export function attachBalance(host,d,view,state={}){
      return
    }
    host.innerHTML=chart+heading+`<div class="hd-filters ft-subfilter"><strong>Détail · ${scope===2?'2e':'1re'} mi-temps</strong>${quarterNav(part,idx)}</div>${note}
-   <div class="hd-columns hd-full-stats">${detailed(part,idx)}</div>`
+   <div class="hd-columns hd-full-stats">${detailed(part,idx)}</div>
+   ${part.volume?progressPanel(part,[0,1].map(c=>part.info.filter(e=>e.row[1]===c&&e.row[0]>=part.periods[idx].from&&e.row[0]<part.periods[idx].to)),scope):''}`
    if(scope===2||part.volume)drawSpatial(host,part,idx)
  }
  host.onclick=e=>{

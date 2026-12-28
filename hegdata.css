@@ -927,6 +927,96 @@ body{container-type:inline-size}
 @media(max-width:1060px){#top nav:has(a[href^="#placement"]) svg{display:none}#top nav:has(a[href^="#placement"]) .xi-long{display:none}}
 @media(max-width:760px){#top nav:has(a[href^="#placement"]){gap:0;justify-content:space-between}#top nav:has(a[href^="#placement"]) a{flex:0 1 auto;padding:0 1px;font-size:clamp(10px,3.1vw,13px);min-width:0}}
 @media(max-width:620px){.pl-slots{grid-template-columns:repeat(3,1fr)}.pl-zones b{float:none;display:block;margin-top:3px}.pl-title select{width:100%}.pl-key{gap:7px 12px}.pl-halves{width:100%}.pl-halves button{flex:1;padding-inline:5px}}
+.ball-progress{margin-top:20px}
+.flow-links{display:flex;align-items:center;gap:12px 23px;flex-wrap:wrap;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:14px 18px;background:#fff;margin:16px 0}
+.flow-links span{flex:1;min-width:min(100%,290px);color:#545c68;line-height:1.55}
+.flow-links a{font-weight:680;color:#b60e2c;text-decoration:none}
+.flow-links a:hover{text-decoration:underline}
+.flow-subtitle{margin:22px 0 6px;font-size:16px}
+@media(max-width:440px){#top nav:has(a[href^="#passes"]) a{font-size:clamp(9px,2.77vw,12px);padding-inline:0}}
+/* Registre des passes et cartes par période */
+.flow>.hd-box{padding:18px 22px}
+.flow-toggle{display:none;color:var(--kit);font:inherit;font-weight:650;font-size:13px;min-height:44px;background:transparent}
+#flow-options{display:contents}
+.flow-stats small{grid-column:1/-1;text-align:center;padding:8px 14px 0;color:#58606b;border-top:1px solid var(--line);font-size:12px;line-height:1.55}
+.flow{--kit:#c51031;--wash:#fff2f4;display:grid;gap:15px}
+.flow[data-side="1"]{--kit:#1b2538;--wash:#ecf0f5}
+.flow>.ft-head{margin:0}
+.flow-tools{display:grid;align-items:end;grid-template-columns:auto repeat(4,minmax(0,1fr)) auto;gap:12px}
+.flow-tools label{font-size:12px;color:#545c68;font-weight:600;display:grid;gap:7px;min-width:0}
+.flow-tools select{font:inherit;font-size:14px;color:var(--ink);background:#fff;min-height:44px;width:100%;border:1px solid #d5d9de;border-radius:8px;padding:5px 8px;min-width:0}
+.flow-reset,.flow-focus button,.flow-page button{min-height:44px;font:inherit;font-size:13px;font-weight:670;color:var(--kit);background:none;padding:0 10px}
+.flow-stats{display:grid;grid-template-columns:repeat(6,1fr);padding:17px 0;background:#fff;border:1px solid var(--line);border-radius:12px;gap:8px 0;font-variant-numeric:tabular-nums}
+.flow-stats div{text-align:center;border-left:1px solid var(--line);display:grid;gap:3px;align-content:start;padding:0 4px}
+.flow-stats div:first-child{border:0;color:var(--kit)}
+.flow-stats b{font-size:26px;letter-spacing:-.7px}
+.flow-stats span,.flow-field small,.flow-log p,.flow-focus span,.flow-page span{color:#606876;font-size:13px;line-height:1.55}
+.flow-pitches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:20px}
+.flow-field:only-child{width:min(100%,790px);justify-self:center}
+.flow-field>div:first-child,.flow-title,.flow-page,.flow-focus{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.flow-field>div>span{font-size:13px;font-weight:650;color:var(--kit)}
+.flow-field .hd-field{margin:12px 0 7px}
+.flow-legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 20px;margin-bottom:16px;font-size:12px;font-weight:600;color:#f7fafb;background:#103d33;padding:11px 6px;border-radius:7px}
+.flow-legend span:before{content:'';display:inline-block;width:21px;border-top:3px solid #66ffba;vertical-align:middle;margin-right:6px}
+.flow-legend span:nth-child(2):before{border-top:3px dashed #ffb35e}
+.flow-legend span:nth-child(3):before{border-top:3px dotted #e5ceff}
+.flow-legend span:last-child:before{width:7px;height:7px;border-radius:50%;border:2px solid white}
+.flow-focus{padding-top:15px;font-size:14px}
+.flow-title h3{margin:0;font-size:19px}
+.flow-title .hd-download{margin:0}
+.flow-grid>div,.flow-grid button{display:grid;grid-template-columns:15% 30% 33% 22%;text-align:left;width:100%;align-items:center;padding:11px 14px;border:0;border-bottom:1px solid var(--line);background:#fff;font:inherit;font-weight:630;font-size:14px;color:var(--ink)}
+.flow-grid>div{background:#f4f6f7;color:#565e69;font-size:12px}
+.flow-grid button:hover,.flow-grid button[aria-pressed=true]{background:var(--wash);box-shadow:inset 3px 0 var(--kit)}
+.flow-grid span{min-width:0;overflow-wrap:anywhere}
+.flow-grid time{font-variant-numeric:tabular-nums}
+.flow-grid small{display:block;color:#656c75;font-size:12px;font-weight:480;margin-top:3px}
+.flow-grid span:last-child{text-align:right}
+.flow-result.r1{color:#12734c}.flow-result.r0{color:#b93b0d}
+.flow-page{margin-top:14px}.flow-page button:disabled{opacity:.5;cursor:default}
+.flow-tools button:focus-visible,.flow-log button:focus-visible,.flow-focus button:focus-visible{outline:2px solid #1663a1;outline-offset:1px}
+@media(max-width:1040px){
+ .flow-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .flow-tools .xi-clubs{grid-column:span 2}
+ .flow-tools .flow-reset{grid-column:4;grid-row:1;justify-self:end}
+}
+@media(max-width:760px){
+ .flow-stats{grid-template-columns:repeat(3,1fr);row-gap:16px}
+ .flow-stats div:nth-child(4){border:none}
+ .flow-stats span{font-size:12px}
+ .flow-stats b{font-size:23px}
+ .flow>.hd-box{padding:14px}
+ .flow>.flow-log,.flow>.flow-tools{padding-inline:10px}
+ .flow-tools{gap:8px;grid-template-columns:1fr auto}
+ .flow-tools .xi-clubs{grid-column:auto;gap:3px}
+ .flow-tools .xi-clubs button{font-size:12px;padding-inline:5px}
+ .flow-toggle{display:inline-block}
+ .flow-tools[data-expanded="false"] #flow-options{display:none}
+ .flow-tools #flow-options{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #flow-options .flow-reset{grid-row:3;grid-column:1/-1;justify-self:center}
+ body:has(.flow) .hd-hero{height:auto;min-height:0;padding:9px}
+ body:has(.flow) .hd-competition,body:has(.flow) .hd-center span,body:has(.flow) .hd-center small{display:none}
+ body:has(.flow) .hd-face{margin:0 auto}
+ body:has(.flow) .hd-team img{height:30px;width:30px}
+ body:has(.flow) .hd-team strong{font-size:14px}
+ body:has(.flow) .hd-center .hd-final{font-size:28px}
+ .flow-stats small{font-size:11px;padding-inline:10px}
+ .flow-stats{padding:10px 0;row-gap:8px}
+ .flow-stats div{gap:0}
+ .flow-stats b{font-size:20px}
+ .flow-stats span{font-size:11px;line-height:1.2}
+ .flow{gap:10px}
+ @media(max-width:365px){.flow-tools .xi-clubs img{display:none}}
+ .flow-tools .flow-reset{grid-column:2;grid-row:3;justify-self:start}
+ .flow-tools .xi-clubs{justify-content:center}
+ .flow-tools select{font-size:13px;padding:0 4px}
+ .flow-field small,.flow-log p{font-size:12px}
+ .flow-grid>div,.flow-grid button{font-size:12px;padding:12px 2px;grid-template-columns:17% 29% 30% 24%}
+ .flow-grid small{font-size:10px}
+ .flow-grid span:nth-child(2),.flow-grid span:nth-child(3){padding-right:4px}
+ .flow-log{padding-inline:10px}
+ .flow-legend{gap:9px 13px;font-size:11px}
+ .flow-page button{padding:0 3px}
+}
 .pl-boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,302px),1fr));gap:22px 16px}
 .pl-board{min-width:0}
 .pl-caption,.pl-caption strong{display:flex;align-items:center;gap:7px}
