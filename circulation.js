@@ -4,10 +4,28 @@ export function passScope(data,local=false){
  const label=data.volume?'Estimation large':data.assisted?'Passes du relevé · attributions affinées':'Passes du relevé initial'
  return '<div class="pl-basis">'+(local?'<a href="#stats">Statistiques</a> · ':'')+label+(data.volume?'':' · <a href="#passes" data-flow-wide>Toutes les passes</a>')+'</div>'
 }
+// En première période les passes déjà tracées sont séparées des départs.
+// Refuser tout raccord ambigu et garder les coordonnées écrites dans le registre.
+function historicalArrows(part){
+ const traces=new Map()
+ for(const [side,arrows] of (part.passArrows?.[0]||[]).entries())for(const arrow of arrows){
+   const [sender,out,x,y,x2,y2,receiver,,time,flag=0]=arrow
+   if(!Number.isInteger(sender)||sender<1||!Number.isInteger(receiver)||receiver<0)continue
+   if(![0,1].includes(flag)||![0,1].includes(out)||receiver&&(!out||sender===receiver))continue
+   if(![x,y,x2,y2].every(v=>Number.isFinite(v)&&v>=0&&v<=100)||Math.hypot(x2-x,y2-y)<=.1)continue
+   const matches=part.departures.filter(([t,c,n,ok,kind],i)=>
+     c===side&&t===time&&n===sender&&ok===out&&kind===flag&&part.receivers?.[i]===receiver)
+   if(matches.length!==1||matches[0].length!==5)continue
+   const row=matches[0]
+   traces.set(row,traces.has(row)?null:arrow)
+ }
+ return traces
+}
 // Les deux relevés historiques suivent exactement le périmètre des statistiques.
 // Aucun auteur, résultat ou tracé du registre élargi ne leur est substitué.
 function scopedPasses(part,h,cal){
  if(part.info)return part.info
+ const traces=h?null:historicalArrows(part)
  const ref=new Map(cal?.full.map((r,j)=>[r[6],j]))
  let raw=0
  return part.departures.flatMap((src,i)=>{
@@ -15,11 +33,12 @@ function scopedPasses(part,h,cal){
    if(h&&kind===2)return []
    const j=ref.get(raw++)
    if(kind===2)return []
-   const xy=h?part.origins[i]:src.slice(5)
+   const arrow=traces?.get(src)
+   const xy=h?part.origins[i]:arrow?arrow.slice(2,6):src.slice(5)
    const receiver=ok===1?(h?src[5]:part.receivers?.[i])||0:0
    const frame=cal?.review[j]?.[3]??-(h*10000+i+1)
    const sameEnd=cal?.full[j]?.[3]===ok&&cal.full[j][5]===receiver
-   return [{row:[t,c,n,ok,kind,receiver],frame,xy,kind:0,basis:n?kind:8,intended:receiver,
+   return [{row:[t,c,n,ok,kind,receiver],frame,xy,relayed:arrow?.[7],kind:0,basis:n?kind:8,intended:receiver,
      endFrame:sameEnd?cal.receptions?.[j]:null,support:0,method:0,toBasis:0}]
  })
 }
@@ -53,7 +72,7 @@ export function attachCirculation(host,data,field,glyph,adjustments=data.recalag
  const source=e=>e.manual?'Choix personnel':e.senderProof?origin(e.senderProof,e.senderLink):e.basis===7?(e.h?'Gardien · n° estimé par continuité':'Gardien · n° 1 lu en 1re MT'):sources[e.basis]
  const probable=e=>e.row[3]===1&&!target(e)?'Receveur inconnu':e.row[3]===1&&e.targetProof?origin(e.targetProof,e.targetLink):e.targetLink&&e.intended?'Supposée par continuité':e.method?paths[e.method]:e.toBasis===7?'Gardien':e.toBasis?'Destinataire estimé':target(e)?'Dossard associé':'Sans cible'
  const time=e=>{const s=e.row[0]+2700*e.h;return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
- const arrival=e=>e.row[3]!==1?'':e.endFrame?'Arrivée à l’image '+e.endFrame:'Arrivée estimée · sans horodatage'
+ const arrival=e=>e.row[3]!==1?'':e.endFrame?'Réception vers l’image '+e.endFrame:'Arrivée estimée · sans horodatage'
  const length=e=>e.xy.length===4?Math.hypot((e.xy[2]-e.xy[0])*1.05,(e.xy[3]-e.xy[1])*.68):null
  const targetLabel=e=>target(e)?number(target(e)):e.method===7?'N° 9':e.method>=5?paths[e.method]:'—'
  const quality=e=>e.method===7?'Contact observé':e.row[3]===1?e.targetProof===1?'Dossard lu':e.targetProof===2?'Par continuité':e.toBasis?'Réception estimée':'Réception':target(e)?'Cible supposée':'Sans cible'
@@ -104,7 +123,7 @@ export function attachCirculation(host,data,field,glyph,adjustments=data.recalag
     </div>
     <div class="hd-box flow-log">
      <div class="flow-title"><h3>Détail des passes</h3><a class="hd-download" download="HEGDATA-passes-${team?'SIE':'HEG'}-${period}.csv" href="${download}">Télécharger le CSV</a></div>
-     <p>Sélectionnez une passe pour voir son trajet. Un joueur visé n’a pas forcément reçu le ballon. Sans image de réception, l’arrivée est estimée.</p>
+     <p>Sélectionnez une passe pour voir son trajet. Un joueur visé n’a pas forcément reçu le ballon. Les repères de réception sont approximatifs.</p>
      <div class="flow-grid"><div><span>Temps</span><span>Départ</span><span>Joueur visé</span><span>Résultat</span></div>${list.slice(page*pageSize,page*pageSize+pageSize).map(row).join('')||'<p>Aucune passe avec ces filtres.</p>'}</div>
      <div class="flow-page"><button data-flow-step="-1" ${page===0?'disabled':''}>← Précédent</button><span>${page+1} / ${pages}</span><button data-flow-step="1" ${page+1>=pages?'disabled':''}>Suivant →</button></div>
     </div></section>`

@@ -60,12 +60,15 @@ function xiCoverage(period,idx,us){
 function xiPasses(period,team,idx,second) {
  const range=xiInterval(period,idx)
  const inside=t=>t>=range.from&&t<range.to
- const arrows=period.passArrows[0][team].filter(a=>inside(a[8]))
+ // Dans le relevé initial et la relecture, les gestes possibles restent
+ // hors bilan. L’estimation large les inclut aussi bien sur la carte que dans les totaux.
+ const included=flag=>period.volume||flag!==2
+ const arrows=period.passArrows[0][team].filter(a=>inside(a[8])&&included(a[9]))
  const starts=[],counts=new Map()
  let total=0
  for(const [i,row] of period.departures.entries()){
    const [time,c,n,ok,kind]=row
-   if(c!==team||!inside(time))continue
+   if(c!==team||!inside(time)||!included(kind))continue
    total++
    counts.set(n,(counts.get(n)||0)+1)
    const xy=period.origins?.[i]??(second?[]:row.slice(5))

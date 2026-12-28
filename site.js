@@ -1,7 +1,7 @@
-import {attachCirculation,passScope} from './circulation.js?v=audit32a'
-import {playingField,fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=audit32a'
-import {attachLineup,attachPlacement} from './lineup.js?v=audit32a'
-import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=audit32a'
+import {attachCirculation,passScope} from './circulation.js?v=reception33a'
+import {playingField,fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=reception33a'
+import {attachLineup,attachPlacement} from './lineup.js?v=reception33a'
+import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=reception33a'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -70,7 +70,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=audit32a')
+   const r=await fetch('./match.json?v=reception33a')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data
