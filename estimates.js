@@ -158,11 +158,11 @@ function countIssues(list){
  const known=completed+failed
  return {passes,completed,failed,known,unknown:passes-known,accuracy:known?completed*100/known:null}
 }
-function volumeRows(raw,records,h,review){
+function volumeRows(raw,records,h,review,previous={}){
  const saved=savedChoices()
  const jerseys=raw.individual[0].map(t=>t.map(r=>r.number))
  return records.map(([t,c,guess,ok,kind,receiver,i,basis,toBasis,relayed,runner,...xy],index)=>{
-   const [intended,method,changed,frame,verdict=0,support=0,senderProof=0,targetProof=0]=review?.[index]||[receiver,0,0,null]
+   const [intended,method,changed,frame,verdict=0,support=0,senderProof=0,targetProof=0,originalFrame=frame,senderLink=0,targetLink=0]=review?.[index]||[receiver,0,0,null]
    const key=[h,t,c,i,guess].join('-')
    const allowed=jerseys[c].filter(n=>n!==receiver&&n!==intended&&(c||n!==9||!h&&t<1920)&&(c||n!==12||h||t>=1920)&&(c||h||n<=12))
    const choice=basis&&basis<5?(edits.get(key)??saved.get(key)??0):0
@@ -171,7 +171,7 @@ function volumeRows(raw,records,h,review){
    const flag=kind?2:basis?1:0
    const original=i<0?null:raw.departures[i]
    const row=[t,c,n,ok,flag,receiver,h?original?.[6]||0:0,h?original?.[7]??null:null]
-   return {row,xy,key,kind,basis,guess,toBasis,relayed,runner,manual,allowed,intended,method,changed,frame,verdict,support,senderProof,targetProof,flip:c!==h,second:!!h}
+   return {row,xy,key,kind,basis,guess,toBasis,relayed,runner,manual,allowed,intended,method,changed,frame,verdict,support,senderProof,targetProof,originalFrame,senderLink,targetLink,previous:previous[frame],flip:c!==h,second:!!h}
  })
 }
 export function volumeView(source,adjustments=source.recalage){
@@ -179,13 +179,13 @@ export function volumeView(source,adjustments=source.recalage){
  if(!result.assisted||!adjustments.every(a=>a.full?.length))return result
  for(const [h,part] of [result,result.afterBreak].entries()){
    const raw=h?source.afterBreak:source
-   const list=volumeRows(raw,adjustments[h].full,h,adjustments[h].review)
+   const list=volumeRows(raw,adjustments[h].full,h,adjustments[h].review,adjustments[h].previous)
    // Ajouter seulement les dossards documentés dans la période, sans créer de positions.
    const introduced=new Set()
    for(const e of list){
      if(e.row[1]!==1)continue
      if(e.basis===7||e.toBasis===7)introduced.add(1)
-     if(h===1&&(e.row[2]===13&&e.senderProof===1||e.row[5]===13&&[1,2].includes(e.targetProof)))introduced.add(13)
+     if(e.row[2]===13&&[1,2].includes(e.senderProof)||e.row[5]===13&&[1,2].includes(e.targetProof))introduced.add(13)
    }
    for(const number of introduced){
      if(part.individual[0][1].some(p=>p.number===number))continue
