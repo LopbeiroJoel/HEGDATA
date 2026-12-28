@@ -180,7 +180,7 @@ export function volumeView(source,adjustments=source.recalage){
  for(const [h,part] of [result,result.afterBreak].entries()){
    const raw=h?source.afterBreak:source
    const list=volumeRows(raw,adjustments[h].full,h,adjustments[h].review,adjustments[h].previous)
-   // Ajouter seulement les dossards documentés dans la période, sans créer de positions.
+   // Conserver les appuis du registre enrichi, y compris les dossards absents des anciennes fiches.
    const introduced=new Set()
    for(const e of list){
      if(e.row[1]!==1)continue
@@ -191,12 +191,18 @@ export function volumeView(source,adjustments=source.recalage){
      if(part.individual[0][1].some(p=>p.number===number))continue
      const insert=(squad,r)=>number===1?[r,...squad]:[...squad,r]
      const addProfile=(groups,entry)=>groups.map(([a,b])=>[a,insert(b,structuredClone(entry))])
-     part.lineup=addProfile(part.lineup,[number,0,0,0,null,null])
-     part.profiles=addProfile(part.profiles,[number,0,0,[0,0,0,0,0],[0,0],[]])
-     for(const pair of part.individual)pair[1]=insert(pair[1],{
-       number,keeper:number===1,shots:null,onTarget:null,goals:null,beforeShot:null,helpers:null,
-       spots:[],halves:[0,0],count:0,sampleMinutes:0,seconds:0,extra:0,sources:[0,0,0,0,0],series:0
-     })
+     if(!part.lineup[0][1].some(r=>r[0]===number)){
+       part.lineup=addProfile(part.lineup,[number,0,0,0,null,null])
+       part.profiles=addProfile(part.profiles,[number,0,0,[0,0,0,0,0,0],[0,0],[],[]])
+     }
+     for(const [i,pair] of part.individual.entries()){
+       const [,series,sampleMinutes,sources,halves,spots]=part.profiles[i][1].find(p=>p[0]===number)
+       const [,,count,us]=part.lineup[i][1].find(p=>p[0]===number)
+       pair[1]=insert(pair[1],{
+         number,keeper:number===1,shots:null,onTarget:null,goals:null,beforeShot:null,helpers:null,
+         spots,halves,count,sampleMinutes,seconds:us/1e6,extra:0,sources,series
+       })
+     }
    }
    part.excluded=adjustments[h].excluded||[0,0]
    part.volume=true

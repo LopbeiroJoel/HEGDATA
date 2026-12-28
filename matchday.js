@@ -199,9 +199,9 @@ const fields=[
 ]
 function sourceNote(r){
  if(!r.sources||!r.count)return ''
- const [base,motion,ocr,keeper,isolated]=r.sources
+ const [base,motion,ocr,keeper,isolated,video=0]=r.sources
  const detail=[[motion,'par continuité'],[ocr,'par lecture du maillot'],[keeper+isolated,'sur une action']].filter(([n])=>n).map(([n,s])=>n+' '+s).join(', ')
- return `<span class="hd-source">${r.series} séquence${r.series===1?'':'s'} · Relevé initial ${fr(base)}${detail?' · Estimations '+detail:''}</span>`
+ return `<span class="hd-source">${r.series} séquence${r.series===1?'':'s'} · ${fr(base+video)} relevés identifiés${detail?' · Estimations '+detail:''}</span>`
 }
 // Mesures spatiales calculées depuis les seuls segments localisés. Aucune
 // issue ne dépend de la présence d'un nom ou d'une cible estimée.
@@ -799,7 +799,7 @@ export function attachSecondSquad(host,d,side,number,interval){
    const stats=[['passes',data.volume?'Passes estimées':'Passes relevées'],['completed','Réussies'],['failed','Manquées'],['unknown','Issue inconnue'],['accuracy','Réussies / issues connues'],['received','Passes reçues'],['beforeShot','Avant un tir'],['helpers','Passes décisives'],['shots','Tirs'],['onTarget','Tirs cadrés'],['goals','Buts'],['count','Positions relevées']]
    host.innerHTML=header+highlight+info+`<div class="hd-columns hd-full-stats">
    <section class="hd-box hd-details"><h2><span class="hd-number ${clubColor(which)}">${kit}</span>${givenName(d,which,kit)||'N° '+kit} · ${esc(clubName(d.teams[which].name))}</h2>
-   ${playerBalance(player)}<dl>${stats.map(([k,label])=>`<div><dt>${label}</dt><dd>${metric(player,k,true)}</dd></div>`).join('')}</dl>${passingBreakdown(player)}</section>
+   <a class="ft-return" href="#placement/${which}/${kit}/${idx?idx+5:2}">Placement en deuxième mi-temps →</a>${playerBalance(player)}<dl>${stats.map(([k,label])=>`<div><dt>${label}</dt><dd>${metric(player,k,true)}</dd></div>`).join('')}</dl>${passingBreakdown(player)}</section>
    <div class="hd-stack">${spatialPanel(data,idx,which,kit)}<section class="hd-box second-actions"><h2>${data.volume?'Actions et estimations':player.probable?'Actions et dossards probables':'Actions identifiées'}</h2>
    ${actions?'<ol>'+actions+'</ol>':'<p class="hd-note">Aucune action attribuée au joueur dans ce relevé.</p>'}
    <p class="hd-note">Les passes sont datées au départ du ballon. ${data.volume?'Les réceptions peuvent être déduites de la passe suivante.':'Les gestes sans numéro fiable restent sur la carte de l’équipe.'}</p>

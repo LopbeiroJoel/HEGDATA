@@ -1,7 +1,7 @@
-import {attachCirculation} from './circulation.js?v=liaisons29c'
-import {playingField,fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=liaisons29c'
-import {attachLineup,attachPlacement} from './lineup.js?v=liaisons29c'
-import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=liaisons29c'
+import {attachCirculation} from './circulation.js?v=placement30b'
+import {playingField,fixtureHero,summary,attachReport,attachBalance,attachSecondSquad,passGlyph} from './matchday.js?v=placement30b'
+import {attachLineup,attachPlacement} from './lineup.js?v=placement30b'
+import {projectedView,volumeView,useEstimates,comparisonSwitch,bindComparison} from './estimates.js?v=placement30b'
 const root=document.querySelector('#main')
 const about=document.querySelector('#hd-about')
 document.querySelector('#about').onclick=()=>about.showModal()
@@ -38,7 +38,7 @@ function render(){
  const foot=page==='placement'||recap&&(!team||team==='joueurs')?'Match · 48:21 et 49:08':homeSecond||xiSecond||second||recap&&team==='seconde'?'2e mi-temps · 45:00 – 94:08':'1re mi-temps · 00:00 – 48:21'
  const tab=detail?'joueur':['stats','joueurs','xi','placement','passes'].includes(page)?page:'match'
  for(const a of document.querySelectorAll('nav a')){
-   if(a.hash.split('/')[0]==='#placement')a.href=detail?'#placement/'+team+'/'+number+'/0':'#placement'
+   if(a.hash.split('/')[0]==='#placement')a.href=detail?'#placement/'+team+'/'+number+'/'+(second?2:1):homeSecond||xiSecond||second||recap&&team==='seconde'?'#placement/0/0/2':'#placement'
    if(a.hash.split('/')[0]==='#xi')a.href=homeSecond||xiSecond||second||recap&&team==='seconde'?'#xi/seconde':'#xi'
    if(a.hash.split('/')[0]==='#'+(detail?'joueurs':tab))a.setAttribute('aria-current','page')
    else a.removeAttribute('aria-current')
@@ -62,7 +62,7 @@ function render(){
 }
 async function load(){
  try{
-   const r=await fetch('./match.json?v=liaisons29c')
+   const r=await fetch('./match.json?v=placement30b')
    if(!r.ok)throw Error('match')
    data=await r.json()
    initial=data

@@ -117,7 +117,7 @@ function placeNumbers(pitch,rows,label,pick,profiles,layer) {
  const focused=pitch.contains(document.activeElement)?document.activeElement.dataset.xiNumber:null
  pitch.innerHTML=`<svg viewBox="${ground}" preserveAspectRatio="none" aria-hidden="true"><g transform="${transform}">${xiGrass}${layer||`<g class="xi-cloud">${cloud}</g>`}</g></svg>
  <svg aria-hidden="true">${tracers}</svg>
- ${badges.map(({x,y,pt})=>`<button type="button" class="xi-badge" data-readings="${pt.count}" data-limited="${details(pt.n)?.[1]===1}" data-inferred="${details(pt.n)?.[3][0]===0}" data-xi-number="${pt.n}" aria-label="${label(pt.n)}, temps observé ${xiTime(pt.us)}" title="${label(pt.n)}" aria-pressed="${pick===pt.n}" style="left:${x}px;top:${y}px;--size:${radius*2}px">${pt.n}</button>`).join('')}
+ ${badges.map(({x,y,pt})=>`<button type="button" class="xi-badge" data-readings="${pt.count}" data-limited="${details(pt.n)?.[1]===1}" data-inferred="${details(pt.n)?.[3][0]===0&&!details(pt.n)?.[3][5]}" data-xi-number="${pt.n}" aria-label="${label(pt.n)}, temps observé ${xiTime(pt.us)}" title="${label(pt.n)}" aria-pressed="${pick===pt.n}" style="left:${x}px;top:${y}px;--size:${radius*2}px">${pt.n}</button>`).join('')}
  ${spots.length||layer?'':'<p>Aucun joueur identifié dans cet intervalle</p>'}`
  if(focused)pitch.querySelector('[data-xi-number="'+focused+'"]')?.focus({preventScroll:true})
 }
@@ -140,7 +140,7 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    const rows=period.lineup[idx][team]
    const starters=rows.filter(r=>r[1]!==2),subs=rows.filter(r=>r[1]===2)
    const eligible=r=>passing||!regular||period.profiles?.[idx]?.[team].find(p=>p[0]===r[0])?.[1]>=2
-   const visible=rows.filter(r=>r[2]>0&&(r[1]!==2||bench)&&eligible(r))
+   const visible=rows.filter(r=>r[2]>0&&eligible(r))
    const map=available?xiPasses(period,team,idx,second):null
    const selected=(passing?rows:visible).find(r=>r[0]===pick)
    if(!selected)pick=0
@@ -160,8 +160,8 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    const total=visible.reduce((sum,r)=>sum+r[2],0)
    const profiles=period.profiles?.[idx]?.[team]
    const summary=profiles?.find(q=>q[0]===pick)
-   const extra=profiles?visible.reduce((sum,[n,,count])=>sum+count-profiles.find(p=>p[0]===n)[3][0],0):0
-   const detail=summary?`${summary[1]===1?'Position ponctuelle':summary[1]+' séquences'} · ${summary[3][0]} relevés initiaux + ${selected[2]-summary[3][0]} estimés · ${xiTime(selected[3])}`:''
+   const extra=profiles?visible.reduce((sum,[n,,count])=>sum+count-profiles.find(p=>p[0]===n)[3][0]-(profiles.find(p=>p[0]===n)[3][5]||0),0):0
+   const detail=summary?`${summary[1]===1?'Position ponctuelle':summary[1]+' séquences'} · ${summary[3][0]+(summary[3][5]||0)} relevés identifiés + ${selected[2]-summary[3][0]-(summary[3][5]||0)} estimés · ${xiTime(selected[3])}`:''
    const cta=selected?`${badge(selected)}<span><b>${title(selected)}</b><small>${detail||`${selected[2]} relevé${selected[2]>1?'s':''} · ${xiTime(selected[3])}`}</small></span><a href="${url(pick)}">Fiche du joueur →</a>`:
      `<span><b>${visible.length} joueur${visible.length===1?'':'s'} placé${visible.length===1?'':'s'} · ${total.toLocaleString('fr-FR')} relevé${total===1?'':'s'}</b><small>${profiles?`${extra.toLocaleString('fr-FR')} positions estimées · Tirets pour une seule séquence.`:second?'Courtes observations · les cercles en tirets indiquent un seul appui.':'Choisissez un numéro pour voir le détail.'}</small></span>`
    const modes=available?`<div class="xi-tools"><div class="hd-switch" role="group" aria-label="Carte du XI"><button type="button" data-xi-view="positions" aria-pressed="${!passing}">Positions</button><button type="button" data-xi-view="passes" aria-pressed="${passing}"><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M3 13 15 3M7 3h8v8" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="3" cy="13" r="2" fill="currentColor"/></svg>Passes <b>${count}</b></button></div>
@@ -183,7 +183,7 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
     <div class="xi-pitch" data-hide-numbers="${passing&&hideBadges}" role="group" aria-label="${club(team)} · ${span(idx)}"></div>
     ${legend}
     <div class="xi-focus" aria-live="polite">${passInfo||cta}</div>
-    ${profiles?`<a class="pl-open" href="#placement/${team}/${pick}/0">Placement pendant le match →</a>`:''}
+    ${profiles?`<a class="pl-open" href="#placement/${team}/${pick}/${idx>0&&idx<4?idx+(second?5:2):second?2:1}">Placement pendant le match →</a>`:''}
     ${passing?'<label class="xi-isolated"><input type="checkbox" data-xi-hide '+(hideBadges?'checked':'')+'> Masquer les dossards</label>':''}
     ${!passing&&profiles&&(regular||profiles.some(p=>p[1]===1))?`<label class="xi-isolated"><input type="checkbox" data-regular ${regular?'checked':''}> Au moins deux séquences par joueur</label>`:''}
     <div class="xi-time"><div><strong>Par 5 minutes</strong><span aria-live="polite">${span(idx)}</span></div>
@@ -246,7 +246,7 @@ export function attachLineup(host,d,{side=0,index=0,number=0,link,route,second=f
    else if(a.xiPeriod!==undefined){idx=+a.xiPeriod;f='[data-xi-period="'+idx+'"]'}
    else if(a.xiNumber!==undefined){
      pick=pick===+a.xiNumber?0:+a.xiNumber
-     if(auto&&available)passing=!!pick
+     if(auto&&available)passing=!!pick&&!!xiPasses(period,team,idx,second).counts.get(pick)
      f=(b.closest('.xi-list')?'.xi-list ':'.xi-pitch ')+'[data-xi-number="'+a.xiNumber+'"]'
    }
    else if(a.xiBench!==undefined){bench=!bench;f='[data-xi-bench]'}
@@ -265,6 +265,18 @@ export function attachPlacement(host,d,{side,number,range}={}){
  const periods=['Match','1re mi-temps','2e mi-temps','0–15′','15–30′','30′–pause','45–60′','60–75′','75′–fin']
  const name=n=>xiEscape(d.firstNames[team]?.[n]||'N° '+n)
  const club=c=>c?'Sierentz':'Hégenheim'
+ function minuteStrip(h,slot,profile){
+   if(!profile?.[6]?.length)return ''
+   const part=halves[h].periods[slot]
+   const start=Math.floor(part.from/60),end=Math.ceil(part.to/60)
+   const offset=45*h,seen=new Set(profile[6])
+   const list=Array.from({length:end-start},(_,i)=>i+start)
+   const minute=t=>String(offset+t).padStart(2,'0')+':00'
+   const last=xiClock(Math.round(part.to)+offset*60)
+   const caption=[...seen].map(minute).join(', ')
+   const bars=list.map(t=>`<i class="${seen.has(t)?'pl-seen':''}" title="${minute(t)} · ${seen.has(t)?'Position relevée':'Sans relevé'}"></i>`).join('')
+   return `<div class="pl-timeline"><div><strong>Minutes avec repère</strong><span>${seen.size} sur ${list.length}</span></div><div class="pl-minutes" role="img" aria-label="Début des minutes avec repère · ${caption}">${bars}</div><div><span>${minute(start)}</span><span>${last}</span></div></div>`
+ }
  function draw(focus){
   const numbers=[...new Set(halves.flatMap(h=>h.lineup[0][team].map(r=>r[0])))].sort((a,b)=>a-b)
   const row=(h,n,i=0)=>halves[h].lineup[i][team].find(r=>r[0]===n)
@@ -278,7 +290,7 @@ export function attachPlacement(host,d,{side,number,range}={}){
     const profile=halves[h].profiles[slot][team].find(p=>p[0]===player)
     const n=r?.[2]||0, duration=r?.[3]||0
     count+=n;us+=duration
-    if(n)estimates+=n-profile[3][0]
+    if(n)estimates+=n-profile[3][0]-(profile[3][5]||0)
     // Repère fixe de la caméra, identique au XI. Seuls les rôles des deux buts changent.
     const right=team===h
     const labels=right?['Défense','Milieu','Attaque']:['Attaque','Milieu','Défense']
@@ -301,7 +313,8 @@ export function attachPlacement(host,d,{side,number,range}={}){
        ${n?'':'<p>Aucune position relevée sur cet intervalle.</p>'}
       </div>
       ${total?`<div class="pl-zones">${labels.map((label,i)=>`<div>${label}<b>${pct[i]} %</b><i style="width:${shares[i]}%"></i></div>`).join('')}</div>`:''}
-      <div class="pl-detail">${n} relevé${n===1?'':'s'}${n?' · '+xiTime(duration)+' observées':''}</div>
+      <div class="pl-detail">${n} position${n===1?'':'s'}${n?' · '+profile[1]+' séquence'+(profile[1]===1?'':'s'):''}</div>
+      ${minuteStrip(h,slot,profile)}
     </section>`
   }).join('')
   const controls=(items,cls)=>`<div class="${cls}" role="group" aria-label="${items[0]?'Tranche de jeu':'Période'}">${items.map(i=>`<button type="button" data-pl-time="${i}" aria-pressed="${view===i}">${periods[i]}</button>`).join('')}</div>`
@@ -311,11 +324,11 @@ export function attachPlacement(host,d,{side,number,range}={}){
    <section class="hd-box xi-map pl-map">
     <div class="xi-top"><div class="xi-clubs" role="group" aria-label="Équipe">${[0,1].map(c=>`<button type="button" data-pl-club="${c}" aria-pressed="${team===c}"><img width="24" height="24" alt="" src="${c?'./fcsk.png':'./fch.png'}">${club(c)}</button>`).join('')}</div></div>
     <div class="pl-title"><select aria-label="Joueur" data-pl-select>${numbers.map(n=>`<option value="${n}" ${n===player?'selected':''}>${team?name(n):name(n)+' · N° '+n}</option>`).join('')}</select>
-    <span aria-live="polite">${count.toLocaleString('fr-FR')} relevé${count===1?'':'s'}${count?' · '+xiTime(us)+' de présence observée':''}</span></div>
+    <span aria-live="polite">${count.toLocaleString('fr-FR')} relevé${count===1?'':'s'}${count?' · '+xiTime(us)+' de suivi cumulé':''}</span></div>
     <div class="pl-boards">${boards}</div>
     <div class="pl-key"><span>Position moyenne par période</span></div>
     ${controls([3,4,5,6,7,8],'pl-slots')}
-    <p class="hd-note">${count?estimates+' relevés avec dossard estimé. ':''}Les équipes changent de côté à la pause. Les pourcentages portent uniquement sur le temps observé dans chaque tiers du terrain.</p>
+    <p class="hd-note">${count?estimates+' relevés avec dossard estimé. ':''}Les points incluent les joueurs remplacés. Chaque barre colorée indique une minute avec au moins une position. Le gris indique une absence de données, même si le joueur était sur le terrain.</p>
    </section>
    <section class="hd-box pl-list"><h3>Relevés par joueur</h3><div class="pl-keyrow"><span>Joueur</span><span>1re MT</span><span>2e MT</span></div>${numbers.map(roster).join('')}</section>
   </div>`
